@@ -1,0 +1,33 @@
+{
+  "name": "@ksystemnotifications/werkbank-mcp",
+  "version": "0.1.0",
+  "description": "Free Werkbank tools for AI agents (MCP): German email replies (InboxChef) and Eigenbeleg receipts (BelegBote). No account, no network, nothing stored.",
+  "mcpName": "io.github.werkbank-tools/werkbank-mcp",
+  "type": "module",
+  "bin": {
+    "werkbank-mcp": "bin/server.js"
+  },
+  "files": [
+    "bin",
+    "tools.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "eigenbeleg",
+    "email",
+    "german",
+    "deutsch",
+    "werkbank"
+  ],
+  "license": "MIT",
+  "homepage": "https://werkbank-tools.github.io/",
+  "scripts": {
+    "test": "node test.js"
+  }
+}

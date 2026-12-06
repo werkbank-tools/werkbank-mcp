@@ -1,0 +1,12 @@
+import { spawn } from "node:child_process";
+const p = spawn(process.execPath, ["bin/server.js"]); let buf = ""; const got = [];
+p.stdout.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { got.push(JSON.parse(buf.slice(0, i))); buf = buf.slice(i + 1); } });
+const w = (m) => p.stdin.write(JSON.stringify(m) + "\n");
+w({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } });
+w({ jsonrpc: "2.0", method: "notifications/initialized" });
+w({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+w({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "inboxchef_reply", arguments: { intent: "move", formality: "sie", recipient_name: "Frau Müller", topic: "Projektabstimmung", alternative: "Dienstag 10 Uhr oder Mittwoch 14 Uhr", reason: "ein Kundentermin" } } });
+w({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "eigenbeleg_build", arguments: { date: "2026-12-04", amount_gross: "12,50", payee: "Parkhaus Zentrum", payment_method: "Bar", reason: "Kein Beleg erhältlich (z. B. Parkautomat, Trinkgeld)", purpose: "Parken beim Kundentermin", issuer: "Muster GmbH" } } });
+w({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "missing_receipts_checklist", arguments: {} } });
+setTimeout(() => { p.kill(); const ok = got.length === 5 && got[1].result.tools.length === 3 && !got[2].result.isError && got[3].result.structuredContent.missing_fields.length === 0;
+  console.log(JSON.stringify(got.map((g) => g.result && (g.result.serverInfo || (g.result.tools && g.result.tools.map((t) => t.name)) || g.result.structuredContent)), null, 1).slice(0, 2600)); console.log(ok ? "PASS" : "FAIL"); process.exit(ok ? 0 : 1); }, 800);
