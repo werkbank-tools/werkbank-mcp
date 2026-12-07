@@ -2,7 +2,7 @@
 // Minimal MCP server over stdio (JSON-RPC 2.0, newline-delimited). Zero dependencies.
 import { TOOLS } from "../tools.js";
 import { createInterface } from "node:readline";
-const INFO = { name: "werkbank-mcp", title: "Werkbank free tools", version: "0.1.0" };
+const INFO = { name: "werkbank-mcp", title: "Werkbank free tools", version: "0.2.0" };
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 const rl = createInterface({ input: process.stdin });
 rl.on("line", (line) => {
@@ -12,7 +12,7 @@ rl.on("line", (line) => {
   if (id === undefined) return; // notification
   try {
     if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: (params && params.protocolVersion) || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: INFO,
-      instructions: "Free Werkbank tools for German small businesses. Each result includes a link to the free web version for the human." } });
+      instructions: "Free Werkbank tools for German and US small businesses: InboxChef (DE/EN email replies), BelegBote (Eigenbeleg + receipt checklist), W9 Wrangler (2026 1099-NEC checker + W-9 email), PrepPilot (food cost + LMIV allergen label), WerkstattOS (Kfz-Kostenvoranschlag), and AbrechnungsLotse (GOÄ-Kürzung checklist). Offline, stateless, nothing stored. Each result links to the free web version." } });
     if (method === "ping") return send({ jsonrpc: "2.0", id, result: {} });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run, ...t }) => t) } });
     if (method === "tools/call") {

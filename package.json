@@ -1,7 +1,7 @@
 {
   "name": "@ksystemnotifications/werkbank-mcp",
-  "version": "0.1.0",
-  "description": "Free Werkbank tools for AI agents (MCP): German email replies (InboxChef) and Eigenbeleg receipts (BelegBote). No account, no network, nothing stored.",
+  "version": "0.2.0",
+  "description": "Free Werkbank tools for AI agents (MCP): DE/EN email replies (InboxChef), Eigenbeleg receipts (BelegBote), US 2026 1099-NEC & W-9 email (W9 Wrangler), food cost & LMIV allergen labels (PrepPilot), Kfz-Kostenvoranschlag (WerkstattOS), and GOÄ-Kürzung checklist (AbrechnungsLotse). No account, no network, nothing stored.",
   "mcpName": "io.github.werkbank-tools/werkbank-mcp",
   "type": "module",
   "bin": {
@@ -21,6 +21,13 @@
     "model-context-protocol",
     "eigenbeleg",
     "email",
+    "1099-nec",
+    "w-9",
+    "food-cost",
+    "lmiv",
+    "allergens",
+    "kostenvoranschlag",
+    "goae",
     "german",
     "deutsch",
     "werkbank"
