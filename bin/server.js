@@ -2,7 +2,7 @@
 // Minimal MCP server over stdio (JSON-RPC 2.0, newline-delimited). Zero dependencies.
 import { TOOLS } from "../tools.js";
 import { createInterface } from "node:readline";
-const INFO = { name: "werkbank-mcp", title: "Werkbank free tools", version: "0.2.0" };
+const INFO = { name: "werkbank-mcp", title: "Werkbank free tools", version: "0.2.1" };
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 const rl = createInterface({ input: process.stdin });
 rl.on("line", (line) => {

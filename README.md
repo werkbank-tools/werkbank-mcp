@@ -4,7 +4,7 @@ Free Werkbank tools for AI agents, over the Model Context Protocol (stdio). Zero
 
 Kostenlose Werkbank-Tools für KI-Agenten (MCP, stdio). Keine Abhängigkeiten, kein Konto, keine Netzwerkanfragen, nichts wird gespeichert.
 
-- **npm package:** `@ksystemnotifications/werkbank-mcp` (v0.2.0)
+- **npm package:** `@ksystemnotifications/werkbank-mcp` (v0.2.1)
 - **Official MCP registry:** `io.github.werkbank-tools/werkbank-mcp`
 - **All web tools:** https://werkbank-tools.github.io/startup-test-pages/links.html
 
