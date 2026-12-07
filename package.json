@@ -1,7 +1,7 @@
 {
   "name": "@ksystemnotifications/werkbank-mcp",
-  "version": "0.2.1",
-  "description": "Free Werkbank tools for AI agents (MCP): DE/EN email replies (InboxChef), Eigenbeleg receipts (BelegBote), US 2026 1099-NEC & W-9 email (W9 Wrangler), food cost & LMIV allergen labels (PrepPilot), Kfz-Kostenvoranschlag (WerkstattOS), and GOÄ-Kürzung checklist (AbrechnungsLotse). No account, no network, nothing stored.",
+  "version": "0.3.1",
+  "description": "16 free offline MCP tools for AI agents: German E-Rechnung 2027, Bewirtungsbeleg 70/30, Eigenbeleg, § 19 UStG Kleinunternehmer, US 2026 1099-NEC single/batch & IRS penalties, DE/EN email replies, food cost & LMIV labels, Kfz-KVA, GOÄ checklist & factor calculator, plus Multi-Bot Handoff & Approval Gate.",
   "mcpName": "io.github.werkbank-tools/werkbank-mcp",
   "type": "module",
   "bin": {
@@ -36,5 +36,12 @@
   "homepage": "https://werkbank-tools.github.io/",
   "scripts": {
     "test": "node test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/werkbank-tools/werkbank-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/werkbank-tools/werkbank-mcp/issues"
   }
 }

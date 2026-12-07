@@ -2,17 +2,17 @@
 // Minimal MCP server over stdio (JSON-RPC 2.0, newline-delimited). Zero dependencies.
 import { TOOLS } from "../tools.js";
 import { createInterface } from "node:readline";
-const INFO = { name: "werkbank-mcp", title: "Werkbank free tools", version: "0.2.1" };
+const INFO = { name: "werkbank-mcp", title: "Werkbank free tools", version: "0.3.1" };
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 const rl = createInterface({ input: process.stdin });
 rl.on("line", (line) => {
   if (!line.trim()) return;
   let m; try { m = JSON.parse(line); } catch { return send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }); }
   const { id, method, params } = m;
-  if (id === undefined) return; // notification
+  if (id === undefined) return;
   try {
     if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: (params && params.protocolVersion) || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: INFO,
-      instructions: "Free Werkbank tools for German and US small businesses: InboxChef (DE/EN email replies), BelegBote (Eigenbeleg + receipt checklist), W9 Wrangler (2026 1099-NEC checker + W-9 email), PrepPilot (food cost + LMIV allergen label), WerkstattOS (Kfz-Kostenvoranschlag), and AbrechnungsLotse (GOÄ-Kürzung checklist). Offline, stateless, nothing stored. Each result links to the free web version." } });
+      instructions: "16 free offline Werkbank tools for AI agents: DE/EN email replies, German Eigenbeleg & Bewirtungsbeleg (70/30), E-Rechnung 2027 & EN 16931 validator, § 19 UStG Kleinunternehmer (25k/100k), US 2026 1099-NEC single/batch screener & IRS 2027 penalties, PrepPilot food cost & LMIV labels, WerkstattOS Kfz-KVA, AbrechnungsLotse GOÄ checklist & factor calculator, and Werkbank Bot-Relay multi-agent handoff & approval gate." } });
     if (method === "ping") return send({ jsonrpc: "2.0", id, result: {} });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run, ...t }) => t) } });
     if (method === "tools/call") {

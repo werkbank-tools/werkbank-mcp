@@ -1,4 +1,4 @@
-// Same logic as the free Werkbank web tools (ported 1:1 from the page scripts).
+// Werkbank Free Tools MCP (v0.3.1) — 16 offline, stateless tools for AI agents.
 // Pure functions: no network calls, no accounts, nothing stored.
 
 const BASE = "https://werkbank-tools.github.io/startup-test-pages/";
@@ -8,10 +8,15 @@ const link = (rel, extra = "") => BASE + rel + "?" + (extra ? extra + "&" : "") 
 const PAGE_IC_DE = "de/inboxchef/antwort-vorlagen-generator.html";
 const PAGE_IC_US = "us/inboxchef/email-reply-generator.html";
 const PAGE_EB = "de/belegbote/eigenbeleg-generator.html";
+const PAGE_ER = "de/belegbote/index.html";
+const PAGE_BW = "de/belegbote/index.html";
 const PAGE_W9 = "us/w9wrangler/1099-checker-and-w9-request.html";
 const PAGE_PP = "de/preppilot/allergen-etikett-food-cost-rechner.html";
 const PAGE_KVA = "de/werkstattos/kostenvoranschlag-generator.html";
+const PAGE_KU = "de/werkstattos/kostenvoranschlag-generator.html";
 const PAGE_AL = "de/abrechnungslotse/goae-kuerzung-checkliste.html";
+const PAGE_GF = "de/abrechnungslotse/goae-steigerungsfaktor-begruendung.html";
+const PAGE_BR = "links.html";
 
 const qDE = (t) => "„" + t + "“";
 const dfmtDE = (x) => { const p = String(x || "").split("-"); return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : ""; };
@@ -24,6 +29,7 @@ const numDE = (v) => {
 };
 const numUS = (v) => { if (typeof v === "number") return isFinite(v) ? v : 0; const n = parseFloat(String(v || "").replace(/[$,\s]/g, "")); return isFinite(n) ? n : 0; };
 const eurDE = (n) => (isFinite(n) ? n : 0).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+const r2 = (n) => Math.round((isFinite(n) ? n : 0) * 100) / 100;
 
 // ─── 1. InboxChef (DE + EN) ──────────────────────────────────────────────────
 const SC_DE = {
@@ -129,7 +135,7 @@ export function inboxchefReply(a = {}) {
   };
 }
 
-// ─── 2. BelegBote (DE) ───────────────────────────────────────────────────────
+// ─── 2. BelegBote (Eigenbeleg, Checklist, E-Rechnung 2027, Bewirtungsbeleg) ──
 const PAY = ["Bar", "Karte", "Überweisung", "PayPal", "Sonstige"];
 const WHY = ["Originalbeleg verloren", "Kein Beleg erhältlich (z. B. Parkautomat, Trinkgeld)", "Beleg unleserlich"];
 const EB_NOTE = "Hinweis: Hilfsmittel ohne Gewähr, keine Steuerberatung. Der erzeugte Eigenbeleg ersetzt keine steuerliche Prüfung und keinen Originalbeleg, soweit dieser noch beschafft werden kann. Eigenbelege sind eine Ausnahme und berechtigen in der Regel nicht zum Vorsteuerabzug. Klären Sie die Verwendung mit Ihrer Steuerberatung.";
@@ -178,8 +184,126 @@ export function missingReceiptsChecklist() {
   };
 }
 
-// ─── 3. W9 Wrangler (US 2026 1099-NEC + W-9 Email) ──────────────────────────
-const W9_NOTE = "General information, not tax advice. Based on the IRS Instructions for Forms 1099-MISC and 1099-NEC (rev. 12/2026). Check the IRS instructions or ask your tax professional. Do not pass SSNs or EINs.";
+const ER_NOTE = "Hinweis: Allgemeine Information zur E-Rechnungspflicht in Deutschland (EN 16931 / XRechnung 3.0 / ZUGFeRD 2.x), keine Steuer- oder Rechtsberatung. Prüfen Sie Sonderfälle (z. B. Kleinbetragsrechnungen bis 250 €, steuerfreie Umsätze, Kleinunternehmer) mit Ihrer Steuerberatung.";
+
+export function erechnung2027Check(a = {}) {
+  const turnover = numDE(a.prior_year_turnover_eur);
+  const b2b = a.b2b !== false;
+  const klein = Boolean(a.kleinunternehmer_19);
+  const amount = a.invoice_amount_gross_eur !== undefined ? numDE(a.invoice_amount_gross_eur) : null;
+  const publicSector = Boolean(a.public_sector_buyer);
+
+  const receiveMandatory = b2b;
+  let sendStatus, sendDeadline, reason;
+  if (!b2b) {
+    sendStatus = "Keine E-Rechnungspflicht (B2C)";
+    sendDeadline = "Nicht betroffen";
+    reason = "Die deutsche B2B-E-Rechnungspflicht gilt für Umsätze zwischen inländischen Unternehmen (B2B), nicht für Privatkunden (B2C).";
+  } else if (publicSector) {
+    sendStatus = "Sofort pflichtig (B2G / XRechnung)";
+    sendDeadline = "Bereits aktiv";
+    reason = "Für öffentliche Auftraggeber ist XRechnung (mit Leitweg-ID, BT-10) bereits vorgeschrieben.";
+  } else if (klein) {
+    sendStatus = "Empfang pflichtig · Versand meist ausgenommen (§ 19 UStG)";
+    sendDeadline = "Empfang seit 01.01.2025 aktiv";
+    reason = "Kleinunternehmer nach § 19 UStG müssen B2B-E-Rechnungen empfangen können, sind aber von der Ausstellungspflicht grundsätzlich ausgenommen (Ausnahmen prüfen).";
+  } else if (amount !== null && amount > 0 && amount <= 250) {
+    sendStatus = "Kleinbetragsrechnung (<= 250 € brutto) — Ausnahme";
+    sendDeadline = "Ausnahme nach § 33 UStDV";
+    reason = "Kleinbetragsrechnungen bis 250 € brutto dürfen weiterhin als sonstige Rechnung (z. B. PDF oder Papier) ausgestellt werden.";
+  } else if (turnover > 800000) {
+    sendStatus = "Pflicht ab 01.01.2027";
+    sendDeadline = "01.01.2027";
+    reason = "Bei mehr als 800.000 € Vorjahresumsatz endet die Übergangsfrist am 31.12.2026: Ab 01.01.2027 müssen B2B-Rechnungen im EN-16931-Format (XRechnung oder ZUGFeRD) gesendet werden.";
+  } else {
+    sendStatus = "Empfang jetzt pflichtig · Versand spätestens ab 01.01.2028";
+    sendDeadline = "01.01.2028";
+    reason = "Empfang ist seit 01.01.2025 Pflicht. Bei <= 800.000 € Vorjahresumsatz gilt die Übergangsfrist für den Versand bis 31.12.2027 (ab 01.01.2028 Pflicht für alle inländischen B2B-Unternehmen).";
+  }
+
+  // Optional EN 16931 mandatory Business Term field check
+  let fieldCheck = null;
+  if (a.invoice_fields && typeof a.invoice_fields === "object") {
+    const f = a.invoice_fields;
+    const req = [
+      ["BT-1", "Rechnungsnummer (invoice_number)", Boolean(f.invoice_number)],
+      ["BT-2", "Ausstellungsdatum (issue_date)", Boolean(f.issue_date)],
+      ["BT-3", "Rechnungsart-Code 380/381/384 (type_code)", Boolean(f.type_code)],
+      ["BT-5", "Währungscode z. B. EUR (currency)", Boolean(f.currency)],
+      ["BT-27", "Verkäufername (seller_name)", Boolean(f.seller_name)],
+      ["BT-31/32", "USt-IdNr. oder Steuernummer (seller_tax_id)", Boolean(f.seller_tax_id)],
+      ["BT-34", "Elektronische Adresse Verkäufer (seller_email)", Boolean(f.seller_email)],
+      ["BT-44", "Käufername (buyer_name)", Boolean(f.buyer_name)],
+      ...(publicSector ? [["BT-10", "Leitweg-ID / Käuferreferenz (buyer_reference)", Boolean(f.buyer_reference)]] : [])
+    ];
+    const missing = req.filter(([, , ok]) => !ok).map(([bt, label]) => `${bt}: ${label}`);
+    fieldCheck = { checked: req.length, missing_count: missing.length, valid_core_fields: missing.length === 0, missing };
+  }
+
+  return {
+    receive_mandatory_now: receiveMandatory,
+    send_status: sendStatus,
+    send_deadline: sendDeadline,
+    reason,
+    recommended_formats: ["ZUGFeRD 2.x (EN 16931 — PDF + eingebettetes XML, ideal für B2B)", "XRechnung 3.0 (reines XML, Pflicht für öffentliche Auftraggeber)"],
+    en16931_field_check: fieldCheck,
+    note: ER_NOTE,
+    human_tool: link(PAGE_ER)
+  };
+}
+
+const BW_NOTE = "Hinweis: Hilfsmittel ohne Gewähr, keine Steuerberatung. Bewirtungskosten sind nach § 4 Abs. 5 Nr. 2 EStG zu 70 % als Betriebsausgabe abzugsfähig (30 % nicht abzugsfähig); die Vorsteuer ist bei ordnungsgemäßer Rechnung in der Regel zu 100 % abziehbar. Original-Kassenbon anheften und unterschreiben.";
+
+export function bewirtungsbelegBuild(a = {}) {
+  const net = numDE(a.amount_net_eur);
+  const vatRate = Number(a.vat_percent) === 7 ? 7 : 19;
+  const grossIn = numDE(a.amount_gross_eur);
+  const tip = numDE(a.tip_eur);
+  const baseNet = net > 0 ? net : (grossIn > 0 ? r2(grossIn / (1 + vatRate / 100)) : 0);
+  const vat = net > 0 ? r2(baseNet * (vatRate / 100)) : r2(grossIn - baseNet);
+  const gross = grossIn > 0 ? grossIn : r2(baseNet + vat);
+  const totalWithTip = r2(gross + tip);
+  const deductible70 = r2((baseNet + tip) * 0.7);
+  const nonDeductible30 = r2((baseNet + tip) * 0.3);
+
+  const attendees = Array.isArray(a.attendees) ? a.attendees.filter(Boolean).join(", ") : String(a.attendees || "—");
+  const fields = {
+    "Datum der Bewirtung": dfmtDE(a.date) || "—",
+    "Ort / Restaurant": a.restaurant || "—",
+    "Bewirtete Personen (Name, Firma)": attendees || "—",
+    "Bewirtende Person": a.host || "—",
+    "Konkreter geschäftlicher Anlass": a.occasion || "—",
+    "Rechnungsbetrag netto": baseNet ? eurDE(baseNet) : "—",
+    ["USt. (" + vatRate + " %)"]: vat ? eurDE(vat) : "—",
+    "Rechnungsbetrag brutto": gross ? eurDE(gross) : "—",
+    "Trinkgeld (optional)": tip ? eurDE(tip) : "0,00 €",
+    "Gesamtbetrag inkl. Trinkgeld": totalWithTip ? eurDE(totalWithTip) : "—"
+  };
+  const missing = ["Datum der Bewirtung", "Ort / Restaurant", "Bewirtete Personen (Name, Firma)", "Konkreter geschäftlicher Anlass", "Rechnungsbetrag brutto"]
+    .filter((k) => fields[k] === "—");
+
+  const text = "Bewirtungsbeleg (Angaben nach § 4 Abs. 5 Nr. 2 EStG)\n\n" +
+    Object.entries(fields).map(([k, v]) => k + ": " + v).join("\n") +
+    "\n\nSteuerliche Aufteilung (Orientierung):\n" +
+    "- 70 % abzugsfähige Betriebsausgabe (netto + Trinkgeld): " + eurDE(deductible70) + "\n" +
+    "- 30 % nicht abzugsfähiger Anteil: " + eurDE(nonDeductible30) + "\n" +
+    "- Vorsteuer (100 %, sofern vorsteuerabzugsberechtigt): " + eurDE(vat) + "\n\n" +
+    "Original-Restaurantrechnung fest anheften.\nDatum, Ort: ____________________ · Unterschrift: ____________________\n" +
+    "Erstellt mit dem kostenlosen Bewirtungsbeleg-Generator von BelegBote";
+
+  return {
+    fields,
+    tax_split: { net_eur: baseNet, vat_eur: vat, gross_eur: gross, tip_eur: tip, total_eur: totalWithTip, deductible_70_eur: deductible70, non_deductible_30_eur: nonDeductible30, input_vat_100_eur: vat },
+    missing_fields: missing,
+    over_250_notice: gross > 250 ? "Über 250 € brutto: Rechnung muss vollständige Pflichtangaben inkl. Namen/Anschrift des bewirtenden Unternehmens enthalten." : "",
+    document_text: text,
+    note: BW_NOTE,
+    human_tool: link(PAGE_BW)
+  };
+}
+
+// ─── 3. W9 Wrangler (US 2026 1099-NEC, Batch Screener, Penalty & W-9 Email) ──
+const W9_NOTE = "General information, not tax advice. Based on the IRS Instructions for Forms 1099-MISC and 1099-NEC (rev. 12/2026) and IRS Information Return Penalties for returns due in 2027. Do not pass SSNs or EINs.";
 
 function nextBizDate(y, m, d) {
   const x = new Date(Date.UTC(y, m, d));
@@ -223,22 +347,20 @@ export function nec1099Check(a = {}) {
     reason = "You are under the $2,000 threshold for 2026 payments. Keep the W-9 on file: if payments reach $2,000 by Dec 31, 2026, you will need to file.";
   }
 
-  const due = nextBizDate(YEAR + 1, 0, 31); // Mon, February 1, 2027
+  const due = nextBizDate(YEAR + 1, 0, 31); // Mon, February 1, 2027 (Jan 31, 2027 is a Sunday)
   if (svc === "med" && biz === "y" && pay !== "card") form = "1099-MISC (box 6)";
   else if (pay === "card" && biz === "y") form = "1099-K (filed by the payment company)";
   else if (verdict === "Likely yes" || (verdict === "Not yet" && biz === "y" && pay !== "card" && svc !== "goods" && !(payeeType === "corp" && svc === "svc"))) form = "1099-NEC";
-  const formLabel = form.startsWith("1099-MISC") ? "Form 1099-MISC" : form.startsWith("1099-K") ? "Form 1099-K (filed by the payment company)" : "Form 1099-NEC";
-  const deadlines = form.startsWith("1099-K") || form === "none" ? [
-      { what: "Collect W-9s from every contractor", due: "Before you pay them (best practice)" }
-    ] : form.startsWith("1099-MISC") ? [
-      { what: "Collect W-9s from every contractor", due: "Before you pay them (best practice)" },
-      { what: "File Form 1099-MISC with the IRS", due: "February 28 on paper, or March 31 electronically (moved to the next business day when it falls on a weekend). Check the IRS instructions for the recipient-copy date." }
-    ] : [
-      { what: "Collect W-9s from every contractor", due: "Before you pay them (best practice)" },
-      { what: "Send Copy B of Form 1099-NEC to the contractor", due },
-      { what: "File Form 1099-NEC with the IRS", due },
-      { what: "E-file required if you file 10 or more information returns in total", due: "Same deadline" }
-    ];
+  const w9 = { what: "Collect W-9s from every contractor", due: "Before you pay them (best practice)" };
+  const deadlines = form.startsWith("1099-K") || form === "none" ? [w9] : form.startsWith("1099-MISC") ? [
+    w9,
+    { what: "File Form 1099-MISC with the IRS", due: "February 28 on paper, or March 31 electronically (moved to the next business day when it falls on a weekend). Check the IRS instructions for the recipient-copy date." }
+  ] : [
+    w9,
+    { what: "Send Copy B of Form 1099-NEC to the contractor", due },
+    { what: "File Form 1099-NEC with the IRS", due },
+    { what: "E-file required if you file 10 or more information returns in total", due: "Same deadline" }
+  ];
   return {
     tax_year: YEAR,
     threshold_usd: TH,
@@ -246,6 +368,50 @@ export function nec1099Check(a = {}) {
     form,
     reason,
     deadlines,
+    note: W9_NOTE,
+    human_tool: link(PAGE_W9)
+  };
+}
+
+export function nec1099BatchCheck(a = {}) {
+  const list = Array.isArray(a.contractors) ? a.contractors : [];
+  if (!list.length) throw new Error("contractors array with at least one item is required");
+  const results = list.map((c, idx) => {
+    const res = nec1099Check(c);
+    const amt = numUS(c.amount_usd);
+    const missingW9 = Boolean(c.missing_w9);
+    const backupWithholding = missingW9 && res.verdict.startsWith("Likely yes") ? r2(amt * 0.24) : 0;
+    return {
+      label: c.label || `Contractor #${idx + 1}`,
+      amount_usd: amt,
+      verdict: res.verdict,
+      form: res.form,
+      reason: res.reason,
+      missing_w9: missingW9,
+      backup_withholding_24pct_usd: backupWithholding
+    };
+  });
+  const needCount = results.filter((r) => r.verdict.startsWith("Likely yes")).length;
+  const totalBackup = r2(results.reduce((s, r) => s + r.backup_withholding_24pct_usd, 0));
+  // IRS 2027 information return penalties (per form; separate for IRS filing and recipient statement)
+  const penalties2027 = {
+    within_30_days_per_form_usd: 60,
+    day_31_to_aug_1_per_form_usd: 130,
+    after_aug_1_per_form_usd: 340,
+    intentional_disregard_per_form_usd: 690,
+    estimated_if_all_late_30d_irs_only_usd: needCount * 60,
+    estimated_if_all_unfiled_after_aug1_irs_only_usd: needCount * 340,
+    note_two_penalties: "IRS filing and recipient copy carry separate penalties; missing both can double the per-contractor exposure."
+  };
+  return {
+    tax_year: 2026,
+    deadline: nextBizDate(2027, 0, 31),
+    total_screened: results.length,
+    likely_need_1099_count: needCount,
+    efile_required: needCount >= 10,
+    total_backup_withholding_24pct_usd: totalBackup,
+    penalties_due_2027: penalties2027,
+    contractors: results,
     note: W9_NOTE,
     human_tool: link(PAGE_W9)
   };
@@ -282,9 +448,8 @@ function normalizeAllergens(list) {
   if (!Array.isArray(list)) return [];
   const out = [];
   for (const item of list) {
-    if (typeof item === "number" && item >= 0 && item < LMIV_ALLERGENS.length) {
-      out.push(LMIV_ALLERGENS[item]);
-    } else if (typeof item === "string" && item.trim()) {
+    if (typeof item === "number" && item >= 0 && item < LMIV_ALLERGENS.length) out.push(LMIV_ALLERGENS[item]);
+    else if (typeof item === "string" && item.trim()) {
       const s = item.trim();
       const match = LMIV_ALLERGENS.find((x) => x.toLowerCase() === s.toLowerCase() || x.toLowerCase().includes(s.toLowerCase()));
       out.push(match || s);
@@ -314,18 +479,18 @@ export function foodCostCalc(a = {}) {
   const netPrice = grossPrice > 0 ? grossPrice / (1 + vat) : 0;
   const foodCostPct = netPrice > 0 ? Math.round((costPerPortion / netPrice) * 1000) / 10 : null;
   const targetPct = numDE(a.target_food_cost_percent);
-  const suggestedGross = targetPct > 0 ? Math.round((costPerPortion / (targetPct / 100)) * (1 + vat) * 100) / 100 : null;
+  const suggestedGross = targetPct > 0 ? r2((costPerPortion / (targetPct / 100)) * (1 + vat)) : null;
 
   return {
     dish_name: a.dish_name || "Gericht",
     portions,
-    total_cost_eur: Math.round(totalCost * 100) / 100,
-    cost_per_portion_eur: Math.round(costPerPortion * 100) / 100,
+    total_cost_eur: r2(totalCost),
+    cost_per_portion_eur: r2(costPerPortion),
     cost_per_portion_formatted: eurDE(costPerPortion),
     grams_per_portion: gramsPerPortion,
     vat_percent: vatPct,
     selling_price_gross_eur: grossPrice || null,
-    selling_price_net_eur: netPrice ? Math.round(netPrice * 100) / 100 : null,
+    selling_price_net_eur: netPrice ? r2(netPrice) : null,
     food_cost_percent: foodCostPct,
     suggested_gross_price_eur: suggestedGross,
     allergens_present: [...allergenSet],
@@ -383,7 +548,7 @@ export function allergenLabelText(a = {}) {
   };
 }
 
-// ─── 5. WerkstattOS (DE Kfz-Kostenvoranschlag) ───────────────────────────────
+// ─── 5. WerkstattOS (Kfz-KVA + § 19 UStG Kleinunternehmer 2025/2026) ─────────
 const KVA_PRESETS = {
   bremsen: [
     { kind: "Teil", desc: "Bremsbelagsatz vorne (Beispielwert)", qty: 1, unit: "Stk.", price: 49 },
@@ -399,158 +564,114 @@ const KVA_PRESETS = {
     { kind: "Teil", desc: "Ventile / Ausgleichsgewichte nach Bedarf (Beispielwert)", qty: 4, unit: "Stk.", price: 3 },
     { kind: "Arbeit", desc: "Räder wechseln, montieren und wuchten (Beispielwert)", qty: 0.8, unit: "Std.", price: 95 }
   ],
-  huau: [
-    { kind: "Arbeit", desc: "HU-/AU-Check, ohne Mängelbeseitigung (Beispielwert)", qty: 0.8, unit: "Std.", price: 95 }
-  ],
+  huau: [{ kind: "Arbeit", desc: "HU-/AU-Check, ohne Mängelbeseitigung (Beispielwert)", qty: 0.8, unit: "Std.", price: 95 }],
   batterie: [
     { kind: "Teil", desc: "Starterbatterie 12 V (Beispielwert)", qty: 1, unit: "Stk.", price: 119 },
     { kind: "Arbeit", desc: "Batterie tauschen und Steuergeräte prüfen (Beispielwert)", qty: 0.4, unit: "Std.", price: 95 }
   ],
-  fehler: [
-    { kind: "Arbeit", desc: "Fehlerspeicher auslesen und Protokoll (Beispielwert)", qty: 0.3, unit: "Std.", price: 95 }
-  ]
+  fehler: [{ kind: "Arbeit", desc: "Fehlerspeicher auslesen und Protokoll (Beispielwert)", qty: 0.3, unit: "Std.", price: 95 }]
 };
 const KVA_NOTE = "Hinweis: Hilfsmittel ohne Gewähr, keine Rechtsberatung. Der erzeugte Kostenvoranschlag ist ein Entwurf und wird erst nach Ihrer Prüfung und Übersendung verbindlich. Vorlagenpreise sind Beispielwerte, keine Marktpreise, und müssen von der Werkstatt geprüft werden.";
 
 export function kfzKvaBuild(a = {}) {
-  let items = Array.isArray(a.items) && a.items.length ? a.items : (a.preset && KVA_PRESETS[a.preset] ? KVA_PRESETS[a.preset] : null);
+  const items = Array.isArray(a.items) && a.items.length ? a.items : (a.preset && KVA_PRESETS[a.preset] ? KVA_PRESETS[a.preset] : null);
   if (!items) throw new Error("Provide items[] or preset (" + Object.keys(KVA_PRESETS).join(", ") + ")");
-
   let net = 0;
   const rows = items.map((r) => {
     const qty = numDE(r.qty ?? 1);
     const price = numDE(r.unit_price_net_eur ?? r.price ?? 0);
-    const sum = Math.round(qty * price * 100) / 100;
+    const sum = r2(qty * price);
     net += sum;
-    return {
-      kind: r.kind === "Arbeit" ? "Arbeit" : "Teil",
-      desc: String(r.desc || "—"),
-      qty,
-      unit: String(r.unit || (r.kind === "Arbeit" ? "Std." : "Stk.")),
-      unit_price_net_eur: price,
-      line_total_net_eur: sum
-    };
+    return { kind: r.kind === "Arbeit" ? "Arbeit" : "Teil", desc: String(r.desc || "—"), qty, unit: String(r.unit || (r.kind === "Arbeit" ? "Std." : "Stk.")), unit_price_net_eur: price, line_total_net_eur: sum };
   });
-  net = Math.round(net * 100) / 100;
+  net = r2(net);
   const klein = Boolean(a.kleinunternehmer_19);
-  const vat = klein ? 0 : Math.round(net * 0.19 * 100) / 100;
-  const gross = Math.round((net + vat) * 100) / 100;
-
+  const vat = klein ? 0 : r2(net * 0.19);
+  const gross = r2(net + vat);
   const today = new Date();
   const iso = (x) => x.toISOString().slice(0, 10);
   const dateStr = dfmtDE(a.date || iso(today));
-  const validDefault = new Date(today.getTime() + 14 * 86400000);
-  const validStr = dfmtDE(a.valid_until || iso(validDefault));
+  const validStr = dfmtDE(a.valid_until || iso(new Date(today.getTime() + 14 * 86400000)));
   const binding = a.binding_type === "verbindlich";
-  const typeText = binding
-    ? "Verbindlicher Kostenvoranschlag (Festpreis für den beschriebenen Umfang)"
-    : "Unverbindlicher Kostenvoranschlag. Sollten sich die Kosten wesentlich erhöhen, informieren wir Sie vorher.";
-
+  const typeText = binding ? "Verbindlicher Kostenvoranschlag (Festpreis für den beschriebenen Umfang)" : "Unverbindlicher Kostenvoranschlag. Sollten sich die Kosten wesentlich erhöhen, informieren wir Sie vorher.";
   const workshop = a.workshop_name || "Ihre Werkstatt";
   const customer = a.customer_name || "Kunde";
-  const veh = a.vehicle || "—";
-  const plate = a.license_plate || "—";
-
   const docLines = [
     workshop + (a.workshop_address ? " · " + a.workshop_address : "") + (a.workshop_contact ? " · " + a.workshop_contact : ""),
     "Kostenvoranschlag " + (a.kva_number || "") + " · Datum: " + dateStr + " · Gültig bis: " + validStr,
     "Kunde: " + customer,
-    "Fahrzeug: " + veh + " · Kennzeichen: " + plate + (a.vin ? " · FIN: " + a.vin : "") + (a.mileage_km ? " · km-Stand: " + a.mileage_km : ""),
+    "Fahrzeug: " + (a.vehicle || "—") + " · Kennzeichen: " + (a.license_plate || "—") + (a.vin ? " · FIN: " + a.vin : "") + (a.mileage_km ? " · km-Stand: " + a.mileage_km : ""),
     "",
     ...rows.map((r) => `- [${r.kind}] ${r.desc}: ${r.qty} ${r.unit} × ${eurDE(r.unit_price_net_eur)} = ${eurDE(r.line_total_net_eur)}`),
     "",
-    ...(klein
-      ? ["Summe: " + eurDE(net), "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.", "Gesamt: " + eurDE(gross)]
-      : ["Summe netto: " + eurDE(net), "zzgl. 19 % USt.: " + eurDE(vat), "Gesamt brutto: " + eurDE(gross)]),
+    ...(klein ? ["Summe: " + eurDE(net), "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.", "Gesamt: " + eurDE(gross)] : ["Summe netto: " + eurDE(net), "zzgl. 19 % USt.: " + eurDE(vat), "Gesamt brutto: " + eurDE(gross)]),
     "",
     typeText,
     ...(a.customer_note ? [a.customer_note] : []),
     "Auftrag erteilt: ____________________ (Datum, Unterschrift Kunde)",
     "Erstellt mit dem kostenlosen KVA-Generator von WerkstattOS"
   ];
-
   const waVeh = ((a.vehicle || "") + (a.license_plate ? ", Kennzeichen " + a.license_plate : "")).replace(/^, /, "") || "—";
   const waText = "Hallo " + (a.customer_name || "") + ", hier ist unser Kostenvoranschlag für Ihr Fahrzeug " + waVeh + ":\n" +
     rows.map((r) => "• " + r.desc + " (" + r.qty + " " + r.unit + ")").join("\n") + "\n" +
     (klein ? "Gesamt: " + eurDE(gross) + ". Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.\n" : "Gesamt: " + eurDE(gross) + " inkl. 19 % USt.\n") +
     "Bitte antworten Sie mit OK zur Freigabe.\n" + (a.workshop_name || "");
+  return { totals: { net_eur: net, vat_eur: vat, gross_eur: gross, kleinunternehmer_19: klein }, items: rows, document_text: docLines.join("\n"), whatsapp_text: waText, note: KVA_NOTE, human_tool: link(PAGE_KVA) };
+}
 
+const KU_NOTE = "Hinweis: Allgemeine Information zur Kleinunternehmerregelung nach § 19 UStG (Reform ab 01.01.2025: 25.000 € Vorjahr / 100.000 € laufendes Jahr, jeweils netto), keine Steuerberatung. Klären Sie Sonderfälle mit Ihrer Steuerberatung.";
+
+export function kleinunternehmerCheck(a = {}) {
+  const prevNet = numDE(a.prior_year_net_eur);
+  const currNet = numDE(a.current_year_net_eur);
+  const isNew = Boolean(a.founded_this_year);
+  const LIMIT_PREV = 25000;
+  const LIMIT_CURR = 100000;
+
+  let eligible, status, reason, headroom;
+  if (isNew) {
+    eligible = currNet <= LIMIT_PREV;
+    status = eligible ? "Kleinunternehmer (Gründungsjahr)" : "Regelbesteuerung ab Überschreiten von 25.000 €";
+    headroom = Math.max(0, r2(LIMIT_PREV - currNet));
+    reason = eligible
+      ? `Im Gründungsjahr starten Sie seit 2025 automatisch als Kleinunternehmer bis ${eurDE(LIMIT_PREV)} Nettoumsatz. Noch ${eurDE(headroom)} Spielraum.`
+      : `Im Gründungsjahr führt der Umsatz, mit dem ${eurDE(LIMIT_PREV)} netto überschritten werden, sofort zur Regelbesteuerung (vorherige Umsätze bleiben steuerfrei).`;
+  } else if (prevNet > LIMIT_PREV) {
+    eligible = false;
+    status = "Keine Kleinunternehmerregelung (Vorjahr > 25.000 € netto)";
+    headroom = 0;
+    reason = `Ihr Vorjahresumsatz (${eurDE(prevNet)} netto) liegt über der Grenze von ${eurDE(LIMIT_PREV)} netto nach § 19 UStG. Im laufenden Jahr gilt Regelbesteuerung (19 % / 7 % USt.).`;
+  } else if (currNet > LIMIT_CURR) {
+    eligible = false;
+    status = "Sofortiger Wechsel zur Regelbesteuerung (> 100.000 € netto)";
+    headroom = 0;
+    reason = `Bereits der Umsatz, mit dem ${eurDE(LIMIT_CURR)} netto im laufenden Jahr überschritten werden, unterliegt sofort der Regelbesteuerung.`;
+  } else {
+    eligible = true;
+    status = "Kleinunternehmer nach § 19 UStG möglich";
+    headroom = r2(LIMIT_CURR - currNet);
+    reason = `Vorjahr (${eurDE(prevNet)} <= 25.000 € netto) und laufendes Jahr (${eurDE(currNet)} <= 100.000 € netto) erfüllen beide Grenzen. Verbleibender Spielraum im laufenden Jahr: ${eurDE(headroom)} netto.`;
+  }
   return {
-    totals: { net_eur: net, vat_eur: vat, gross_eur: gross, kleinunternehmer_19: klein },
-    items: rows,
-    document_text: docLines.join("\n"),
-    whatsapp_text: waText,
-    note: KVA_NOTE,
-    human_tool: link(PAGE_KVA)
+    eligible,
+    status,
+    reason,
+    thresholds_net_eur: { prior_year: LIMIT_PREV, current_year: LIMIT_CURR, founding_year: LIMIT_PREV },
+    remaining_headroom_net_eur: headroom,
+    invoice_note: eligible ? "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Steuerbefreiung für Kleinunternehmer)." : "Umsatzsteuer (19 % bzw. 7 %) auf Rechnungen ausweisen.",
+    note: KU_NOTE,
+    human_tool: link(PAGE_KU)
   };
 }
 
-// ─── 6. AbrechnungsLotse (DE GOÄ-Kürzung Checkliste) ─────────────────────────
+// ─── 6. AbrechnungsLotse (GOÄ-Kürzung Checkliste + GOÄ-Faktor-Rechner) ───────
 const GOAE_CATS = {
-  faktor: {
-    title: "Steigerungsfaktor über dem Schwellenwert nicht anerkannt",
-    letter_ref: "die Begründung des erhöhten Steigerungsfaktors",
-    checks: [
-      "Welche Leistungsart? Persönliche Leistungen: Schwellenwert 2,3, Höchstsatz 3,5. Medizinisch-technische Leistungen (Abschnitte A, E, O): 1,8 bzw. 2,5. Labor (Abschnitt M): 1,15 bzw. 1,3.",
-      "Liegt für jede Leistung über dem Schwellenwert eine schriftliche Begründung auf der Rechnung vor (§ 12 Abs. 3 GOÄ)?",
-      "Ist die Begründung auf die einzelne Leistung und diesen Patienten bezogen, verständlich und nachvollziehbar, statt eines pauschalen Textbausteins?",
-      "Nennt sie Kriterien aus § 5 Abs. 2 GOÄ: Schwierigkeit, Zeitaufwand oder Umstände bei der Ausführung?",
-      "Liegt der Faktor über dem Höchstsatz? Dann ist eine vor der Leistung getroffene schriftliche Honorarvereinbarung nötig (§ 2 GOÄ).",
-      "Ist die Begründung in der Dokumentation nachvollziehbar, falls eine nähere Erläuterung verlangt wird?"
-    ]
-  },
-  analog: {
-    title: "Analogbewertung beanstandet",
-    letter_ref: "die analoge Bewertung",
-    checks: [
-      "Ist die Leistung wirklich nicht im Gebührenverzeichnis enthalten (Voraussetzung für eine Analogbewertung nach § 6 Abs. 2 GOÄ)?",
-      "Ist die analoge Position nach Art, Kosten- und Zeitaufwand gleichwertig?",
-      "Steht auf der Rechnung der Hinweis „entsprechend“ sowie Nummer und Bezeichnung der als gleichwertig erachteten Leistung (§ 12 Abs. 4 GOÄ)?",
-      "Wurden die Empfehlungen der Bundesärztekammer zu Analogbewertungen geprüft?"
-    ]
-  },
-  ausschluss: {
-    title: "Nebeneinander nicht berechnungsfähig / Zielleistung",
-    letter_ref: "die gesonderte Berechnung der Leistungen",
-    checks: [
-      "Bestimmungen und Abrechnungsausschlüsse im Gebührenverzeichnis zu den betroffenen Nummern geprüft?",
-      "Ist eine Leistung methodisch notwendiger Bestandteil einer anderen (Zielleistungsprinzip, § 4 Abs. 2a GOÄ)? Dann ist sie nicht gesondert berechnungsfähig.",
-      "Wurden die Leistungen in getrennten Sitzungen erbracht? Dann Uhrzeiten bzw. Sitzungen dokumentieren und auf der Rechnung kenntlich machen.",
-      "Gibt es eine selbstständige Indikation für die zusätzliche Leistung, und ist sie dokumentiert?"
-    ]
-  },
-  notwendig: {
-    title: "Medizinische Notwendigkeit bestritten",
-    letter_ref: "die medizinische Notwendigkeit der Behandlung",
-    checks: [
-      "Erstattung ist eine Frage zwischen Patient und Versicherung. Die Rechnung der Praxis bleibt davon grundsätzlich unberührt.",
-      "Ist die Indikation (Befund, Diagnose, Begründung der Maßnahme) in der Dokumentation klar festgehalten?",
-      "Kann eine kurze ärztliche Stellungnahme dem Patienten helfen, Widerspruch bei der Versicherung einzulegen?",
-      "Hinweis für Patienten: Bei Streit mit der PKV gibt es den kostenlosen Ombudsmann Private Kranken- und Pflegeversicherung."
-    ]
-  },
-  form: {
-    title: "Formale Mängel der Rechnung (§ 12 GOÄ)",
-    letter_ref: "die formalen Angaben der Rechnung",
-    checks: [
-      "Datum der Erbringung jeder Leistung angegeben?",
-      "Nummer und Bezeichnung jeder Leistung, bei zeitabhängigen Leistungen die Mindestdauer?",
-      "Betrag und Steigerungssatz je Leistung?",
-      "Bei stationären Leistungen die Minderung nach § 6a GOÄ berücksichtigt?",
-      "Bei Auslagen Betrag und Art; bei Einzelbeträgen über 25,56 € Beleg oder Nachweis beigefügt?",
-      "Begründungen über dem Schwellenwert und Kennzeichnung von Analogpositionen vorhanden?"
-    ]
-  },
-  tarif: {
-    title: "Leistung vom Tarif nicht gedeckt",
-    letter_ref: "den Umfang Ihres Tarifs",
-    checks: [
-      "Das ist kein Abrechnungsfehler: Umfang der Erstattung regelt der Versicherungsvertrag des Patienten.",
-      "Wusste die Praxis vorher, dass die Kostenübernahme nicht gesichert ist? Dann ist vor der Behandlung eine Kosteninformation in Textform nötig (§ 630c Abs. 3 BGB).",
-      "Patient auf die Möglichkeit hinweisen, vorab eine Kostenzusage bei der Versicherung einzuholen.",
-      "Für künftige Fälle: Standard-Hinweis zur wirtschaftlichen Aufklärung im Praxisablauf verankern."
-    ]
-  }
+  faktor: { title: "Steigerungsfaktor über dem Schwellenwert nicht anerkannt", letter_ref: "die Begründung des erhöhten Steigerungsfaktors", checks: ["Welche Leistungsart? Persönliche Leistungen: Schwellenwert 2,3, Höchstsatz 3,5. Medizinisch-technische Leistungen (Abschnitte A, E, O): 1,8 bzw. 2,5. Labor (Abschnitt M): 1,15 bzw. 1,3.", "Liegt für jede Leistung über dem Schwellenwert eine schriftliche Begründung auf der Rechnung vor (§ 12 Abs. 3 GOÄ)?", "Ist die Begründung auf die einzelne Leistung und diesen Patienten bezogen, verständlich und nachvollziehbar, statt eines pauschalen Textbausteins?", "Nennt sie Kriterien aus § 5 Abs. 2 GOÄ: Schwierigkeit, Zeitaufwand oder Umstände bei der Ausführung?", "Liegt der Faktor über dem Höchstsatz? Dann ist eine vor der Leistung getroffene schriftliche Honorarvereinbarung nötig (§ 2 GOÄ).", "Ist die Begründung in der Dokumentation nachvollziehbar, falls eine nähere Erläuterung verlangt wird?"] },
+  analog: { title: "Analogbewertung beanstandet", letter_ref: "die analoge Bewertung", checks: ["Ist die Leistung wirklich nicht im Gebührenverzeichnis enthalten (Voraussetzung für eine Analogbewertung nach § 6 Abs. 2 GOÄ)?", "Ist die analoge Position nach Art, Kosten- und Zeitaufwand gleichwertig?", "Steht auf der Rechnung der Hinweis „entsprechend“ sowie Nummer und Bezeichnung der als gleichwertig erachteten Leistung (§ 12 Abs. 4 GOÄ)?", "Wurden die Empfehlungen der Bundesärztekammer zu Analogbewertungen geprüft?"] },
+  ausschluss: { title: "Nebeneinander nicht berechnungsfähig / Zielleistung", letter_ref: "die gesonderte Berechnung der Leistungen", checks: ["Bestimmungen und Abrechnungsausschlüsse im Gebührenverzeichnis zu den betroffenen Nummern geprüft?", "Ist eine Leistung methodisch notwendiger Bestandteil einer anderen (Zielleistungsprinzip, § 4 Abs. 2a GOÄ)? Dann ist sie nicht gesondert berechnungsfähig.", "Wurden die Leistungen in getrennten Sitzungen erbracht? Dann Uhrzeiten bzw. Sitzungen dokumentieren und auf der Rechnung kenntlich machen.", "Gibt es eine selbstständige Indikation für die zusätzliche Leistung, und ist sie dokumentiert?"] },
+  notwendig: { title: "Medizinische Notwendigkeit bestritten", letter_ref: "die medizinische Notwendigkeit der Behandlung", checks: ["Erstattung ist eine Frage zwischen Patient und Versicherung. Die Rechnung der Praxis bleibt davon grundsätzlich unberührt.", "Ist die Indikation (Befund, Diagnose, Begründung der Maßnahme) in der Dokumentation klar festgehalten?", "Kann eine kurze ärztliche Stellungnahme dem Patienten helfen, Widerspruch bei der Versicherung einzulegen?", "Hinweis für Patienten: Bei Streit mit der PKV gibt es den kostenlosen Ombudsmann Private Kranken- und Pflegeversicherung."] },
+  form: { title: "Formale Mängel der Rechnung (§ 12 GOÄ)", letter_ref: "die formalen Angaben der Rechnung", checks: ["Datum der Erbringung jeder Leistung angegeben?", "Nummer und Bezeichnung jeder Leistung, bei zeitabhängigen Leistungen die Mindestdauer?", "Betrag und Steigerungssatz je Leistung?", "Bei stationären Leistungen die Minderung nach § 6a GOÄ berücksichtigt?", "Bei Auslagen Betrag und Art; bei Einzelbeträgen über 25,56 € Beleg oder Nachweis beigefügt?", "Begründungen über dem Schwellenwert und Kennzeichnung von Analogpositionen vorhanden?"] },
+  tarif: { title: "Leistung vom Tarif nicht gedeckt", letter_ref: "den Umfang Ihres Tarifs", checks: ["Das ist kein Abrechnungsfehler: Umfang der Erstattung regelt der Versicherungsvertrag des Patienten.", "Wusste die Praxis vorher, dass die Kostenübernahme nicht gesichert ist? Dann ist vor der Behandlung eine Kosteninformation in Textform nötig (§ 630c Abs. 3 BGB).", "Patient auf die Möglichkeit hinweisen, vorab eine Kostenzusage bei der Versicherung einzuholen.", "Für künftige Fälle: Standard-Hinweis zur wirtschaftlichen Aufklärung im Praxisablauf verankern."] }
 };
 const AL_NOTE = "Hinweis: Allgemeine Information zur GOÄ in der gültigen Fassung, keine Rechtsberatung und keine medizinische Beratung. Keine Patientendaten eingeben. Verbindliche Auskünfte geben Ärztekammer, Abrechnungsstelle oder eine Rechtsberatung.";
 
@@ -559,205 +680,257 @@ export function goaeKuerzungCheck(a = {}) {
   const cat = GOAE_CATS[key];
   if (!cat) throw new Error("reason must be one of: " + Object.keys(GOAE_CATS).join(", "));
   const letter = "Sehr geehrte/r [Name],\n\nIhre private Krankenversicherung hat die Erstattung unserer Rechnung vom [Datum] mit Hinweis auf " + cat.letter_ref + " gekürzt.\n\nWir haben die Rechnung geprüft. [Ergebnis der Prüfung: z. B. Die Begründung nach § 12 Abs. 3 GOÄ ist auf der Rechnung angegeben und bezieht sich auf … / Wir haben die Rechnung korrigiert, die neue Fassung liegt bei.]\n\nGern stellen wir Ihnen für Ihren Widerspruch bei der Versicherung eine kurze ärztliche Stellungnahme zur Verfügung. Bei anhaltenden Meinungsverschiedenheiten mit Ihrer Versicherung können Sie sich kostenlos an den Ombudsmann Private Kranken- und Pflegeversicherung wenden.\n\nMit freundlichen Grüßen\n[Praxis]";
+  return { reason: key, title: cat.title, checklist: cat.checks, patient_letter_template: letter, note: AL_NOTE, human_tool: link(PAGE_AL, "c=" + key) };
+}
+
+const GOAE_TIERS = {
+  persoenlich: { label: "Persönliche ärztliche Leistung", schwellenwert: 2.3, hoechstsatz: 3.5 },
+  technisch: { label: "Medizinisch-technische Leistung (Abschnitte A, E, O)", schwellenwert: 1.8, hoechstsatz: 2.5 },
+  labor: { label: "Laborleistung (Abschnitt M)", schwellenwert: 1.15, hoechstsatz: 1.3 }
+};
+const GOAE_PUNKTWERT_EUR = 0.0582873; // 5,82873 Cent (§ 5 Abs. 1 GOÄ)
+
+export function goaeFaktorRechner(a = {}) {
+  const points = numDE(a.punktzahl);
+  if (points <= 0) throw new Error("punktzahl must be a positive number");
+  const tierKey = GOAE_TIERS[a.leistungsart] ? a.leistungsart : "persoenlich";
+  const tier = GOAE_TIERS[tierKey];
+  const factor = numDE(a.faktor || tier.schwellenwert);
+  const einfach = r2(points * GOAE_PUNKTWERT_EUR);
+  const betrag = r2(points * GOAE_PUNKTWERT_EUR * factor);
+  const schwellenBetrag = r2(points * GOAE_PUNKTWERT_EUR * tier.schwellenwert);
+  const hoechstBetrag = r2(points * GOAE_PUNKTWERT_EUR * tier.hoechstsatz);
+  let requirement;
+  if (factor > tier.hoechstsatz) {
+    requirement = `Faktor ${factor} liegt über dem Höchstsatz (${tier.hoechstsatz}): vorab schriftliche Honorarvereinbarung nach § 2 GOÄ erforderlich.`;
+  } else if (factor > tier.schwellenwert) {
+    requirement = `Faktor ${factor} liegt über dem Schwellenwert (${tier.schwellenwert}): patienten- und leistungsbezogene schriftliche Begründung auf der Rechnung erforderlich (§ 12 Abs. 3 / § 5 Abs. 2 GOÄ).`;
+  } else {
+    requirement = `Faktor ${factor} liegt bis zum Regelhöchstsatz/Schwellenwert (${tier.schwellenwert}): keine besondere Begründungspflicht nach § 12 Abs. 3 GOÄ.`;
+  }
   return {
-    reason: key,
-    title: cat.title,
-    checklist: cat.checks,
-    patient_letter_template: letter,
+    leistungsart: tier.label,
+    punktzahl: points,
+    punktwert_cent: 5.82873,
+    faktor: factor,
+    einfachsatz_eur: einfach,
+    betrag_eur: betrag,
+    betrag_formatted: eurDE(betrag),
+    schwellenwert: tier.schwellenwert,
+    schwellenwert_eur: schwellenBetrag,
+    hoechstsatz: tier.hoechstsatz,
+    hoechstsatz_eur: hoechstBetrag,
+    requirement,
     note: AL_NOTE,
-    human_tool: link(PAGE_AL, "c=" + key)
+    human_tool: link(PAGE_GF)
   };
 }
 
-// ─── Exported MCP Tool Registry (9 tools covering all 7 Werkbank web tools) ─
+// ─── 7. Werkbank Bot-Relay (Universal Multi-Bot Handoff & Approval Gate) ─────
+const BR_NOTE = "Free, stateless multi-agent handoff & safety-gate helper by Werkbank. Nothing is stored or sent to a server.";
+
+export function botHandoffPack(a = {}) {
+  const goal = String(a.goal || "").trim();
+  if (!goal) throw new Error("goal is required");
+  const from = String(a.from_agent || "Agent A").trim();
+  const to = String(a.to_agent || "Agent B").trim();
+  const done = Array.isArray(a.done) ? a.done.filter(Boolean) : [];
+  const open = Array.isArray(a.open_items) ? a.open_items.filter(Boolean) : [];
+  const constraints = Array.isArray(a.constraints) ? a.constraints.filter(Boolean) : [];
+  const forbidden = Array.isArray(a.forbidden_actions) ? a.forbidden_actions.filter(Boolean) : ["Do not publish, send, pay, or delete without explicit human approval"];
+  const evidence = Array.isArray(a.evidence_urls) ? a.evidence_urls.filter(Boolean) : [];
+  const stopCond = String(a.stop_condition || "Return verified output and wait for human review.").trim();
+  const traceId = "wb-" + new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+
+  const missingWarnings = [];
+  if (!open.length) missingWarnings.push("No open_items specified — downstream agent may duplicate completed work.");
+  if (!constraints.length) missingWarnings.push("No constraints specified — risk of policy or scope drift.");
+  if (!evidence.length) missingWarnings.push("No evidence_urls/paths attached — downstream agent must re-verify facts.");
+
+  const md = [
+    `# Multi-Bot Handoff Contract (${traceId})`,
+    `**From:** ${from} -> **To:** ${to}`,
+    `**Goal:** ${goal}`,
+    "",
+    "## Completed (do not redo)",
+    ...(done.length ? done.map((x) => `- [x] ${x}`) : ["- None yet"]),
+    "",
+    "## Next Actions",
+    ...(open.length ? open.map((x) => `- [ ] ${x}`) : ["- Define next concrete step before acting"]),
+    "",
+    "## Constraints & Assumptions",
+    ...(constraints.length ? constraints.map((x) => `- ${x}`) : ["- Follow existing repo and style conventions"]),
+    "",
+    "## Forbidden Without Human Approval",
+    ...forbidden.map((x) => `- NO: ${x}`),
+    "",
+    "## Evidence & Source Links",
+    ...(evidence.length ? evidence.map((x) => `- ${x}`) : ["- None attached"]),
+    "",
+    `## Stop Condition`,
+    stopCond
+  ].join("\n");
+
+  return {
+    trace_id: traceId,
+    from_agent: from,
+    to_agent: to,
+    handoff_markdown: md,
+    estimated_tokens: Math.ceil(md.length / 4),
+    dilution_warnings: missingWarnings,
+    note: BR_NOTE,
+    human_tool: link(PAGE_BR)
+  };
+}
+
+const HIGH_RISK_ACTIONS = new Set(["publish", "send_email", "post_social", "git_push", "spend_money", "delete_data"]);
+
+export function botGateCheck(a = {}) {
+  const action = String(a.action_type || "read_only").toLowerCase();
+  const reversible = a.reversible !== false;
+  const external = Boolean(a.touches_external_users);
+  const approved = Boolean(a.has_human_approval);
+  const pii = Boolean(a.contains_pii);
+  const summary = String(a.action_summary || action).trim();
+
+  const reasons = [];
+  if (pii && external) reasons.push("Action exposes PII/sensitive data to an external target.");
+  if (HIGH_RISK_ACTIONS.has(action) && !approved) reasons.push(`Action '${action}' requires explicit human approval.`);
+  if (!reversible && !approved) reasons.push("Action is irreversible and lacks human approval.");
+  if (external && !approved) reasons.push("Action affects external users or public state without approval.");
+
+  let decision;
+  if (pii && external) decision = "BLOCK";
+  else if (reasons.length > 0) decision = "HOLD_FOR_HUMAN";
+  else decision = "ALLOW";
+
+  return {
+    decision,
+    action_type: action,
+    action_summary: summary,
+    reasons: reasons.length ? reasons : ["Low-risk or explicitly human-approved action."],
+    required_next_step: decision === "BLOCK"
+      ? "Strip all PII/sensitive data before retrying."
+      : decision === "HOLD_FOR_HUMAN"
+        ? "Present exact diff/preview to the human owner and wait for explicit approval."
+        : "Safe to execute.",
+    note: BR_NOTE,
+    human_tool: link(PAGE_BR)
+  };
+}
+
+// ─── Exported MCP Tool Registry (16 tools) ───────────────────────────────────
 export const TOOLS = [
   {
     name: "inboxchef_reply",
     title: "InboxChef: Business email reply template (DE & EN)",
-    description: "Write a short, polite German or English business email reply. Use when someone needs to cancel or confirm an appointment, reschedule a meeting, politely decline a request or offer, or follow up after no reply. Supports German (Sie/du) and English (formal/casual). Free, deterministic, nothing stored.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        intent: { type: "string", enum: Object.keys(SC_DE), description: "cancel, move (reschedule), decline, follow (follow up), confirm" },
-        language: { type: "string", enum: ["de", "en"], default: "de", description: "de = German, en = English" },
-        formality: { type: "string", enum: ["sie", "du", "formal", "casual"], default: "sie", description: "sie/formal or du/casual" },
-        recipient_name: { type: "string", description: "e.g. 'Frau Müller' or 'Sarah'" },
-        sender_name: { type: "string" },
-        topic: { type: "string", description: "what the appointment or request is about" },
-        alternative: { type: "string", description: "alternative date(s), or the date for confirm" },
-        reason: { type: "string", description: "short optional reason" }
-      },
-      required: ["intent"]
-    },
+    description: "Write a short, polite German or English business email reply (cancel, reschedule, politely decline, follow up, confirm; Sie/du or formal/casual). Free, deterministic, nothing stored.",
+    inputSchema: { type: "object", properties: { intent: { type: "string", enum: Object.keys(SC_DE) }, language: { type: "string", enum: ["de", "en"], default: "de" }, formality: { type: "string", enum: ["sie", "du", "formal", "casual"], default: "sie" }, recipient_name: { type: "string" }, sender_name: { type: "string" }, topic: { type: "string" }, alternative: { type: "string" }, reason: { type: "string" } }, required: ["intent"] },
     run: inboxchefReply
   },
   {
     name: "eigenbeleg_build",
     title: "BelegBote: Eigenbeleg (German substitute receipt)",
-    description: "Create a German Eigenbeleg (Ersatzbeleg) when a receipt was lost, is unreadable, or none was issued (e.g. parking meter, tip). Returns the required fields, which ones are still missing, and a plain-text document to print and sign. Tool aid only, no tax advice. Free, nothing stored.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        date: { type: "string", description: "date of the expense, YYYY-MM-DD" },
-        amount_gross: { type: ["number", "string"], description: "gross amount in EUR" },
-        payee: { type: "string" },
-        payment_method: { type: "string", enum: PAY },
-        reason: { type: "string", enum: WHY },
-        purpose: { type: "string", description: "what was bought and the business purpose" },
-        issuer: { type: "string", description: "your name or company" }
-      },
-      required: ["date", "amount_gross", "payee", "purpose"]
-    },
+    description: "Create a German Eigenbeleg (Ersatzbeleg) when a receipt was lost, unreadable, or unavailable. Returns required fields, missing-field check, and printable text. No tax advice.",
+    inputSchema: { type: "object", properties: { date: { type: "string" }, amount_gross: { type: ["number", "string"] }, payee: { type: "string" }, payment_method: { type: "string", enum: PAY }, reason: { type: "string", enum: WHY }, purpose: { type: "string" }, issuer: { type: "string" } }, required: ["date", "amount_gross", "payee", "purpose"] },
     run: eigenbelegBuild
   },
   {
     name: "missing_receipts_checklist",
     title: "BelegBote: monthly missing-receipts check",
-    description: "German monthly checklist to make sure every bank debit has a receipt before sending the month to the tax advisor (Steuerbüro).",
+    description: "German monthly checklist to ensure every bank debit has a receipt before sending documents to the Steuerbüro.",
     inputSchema: { type: "object", properties: {} },
     run: missingReceiptsChecklist
   },
   {
+    name: "erechnung_2027_check",
+    title: "BelegBote: German E-Rechnung 2027 mandate & EN 16931 validator",
+    description: "Check whether a German B2B business must send or receive e-invoices (XRechnung 3.0 / ZUGFeRD 2.x, EN 16931) under the Jan 1, 2027 (>800k EUR) and Jan 1, 2028 mandates, and optionally validate mandatory EN 16931 Business Terms (BT-1..BT-44).",
+    inputSchema: { type: "object", properties: { prior_year_turnover_eur: { type: ["number", "string"], description: "Prior-year turnover in EUR" }, b2b: { type: "boolean", default: true }, kleinunternehmer_19: { type: "boolean", default: false }, invoice_amount_gross_eur: { type: ["number", "string"] }, public_sector_buyer: { type: "boolean", default: false }, invoice_fields: { type: "object", properties: { invoice_number: { type: "string" }, issue_date: { type: "string" }, type_code: { type: "string" }, currency: { type: "string" }, seller_name: { type: "string" }, seller_tax_id: { type: "string" }, seller_email: { type: "string" }, buyer_name: { type: "string" }, buyer_reference: { type: "string" } } } } },
+    run: erechnung2027Check
+  },
+  {
+    name: "bewirtungsbeleg_build",
+    title: "BelegBote: German Bewirtungsbeleg (70/30 meal receipt)",
+    description: "Build a German business-meal receipt (Bewirtungsbeleg) with exact 70% deductible / 30% non-deductible tax split (§ 4 Abs. 5 Nr. 2 EStG), 100% Vorsteuer note, missing-field check, and printable text.",
+    inputSchema: { type: "object", properties: { date: { type: "string" }, restaurant: { type: "string" }, attendees: { type: ["array", "string"] }, host: { type: "string" }, occasion: { type: "string" }, amount_gross_eur: { type: ["number", "string"] }, amount_net_eur: { type: ["number", "string"] }, vat_percent: { type: "number", enum: [7, 19], default: 19 }, tip_eur: { type: ["number", "string"] } }, required: ["date", "restaurant", "occasion"] },
+    run: bewirtungsbelegBuild
+  },
+  {
     name: "nec_1099_check",
     title: "W9 Wrangler: 2026 1099-NEC checker (US)",
-    description: "Check whether a US contractor likely needs a Form 1099-NEC for 2026 payments under the $2,000 threshold and Feb 1, 2027 deadline. Returns verdict, reason, and deadlines. General information, not tax advice. Never pass SSNs or EINs.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        amount_usd: { type: ["number", "string"], description: "Total paid to the contractor in 2026 in USD" },
-        payment_method: { type: "string", enum: ["direct", "card"], default: "direct", description: "direct = check/ACH/wire/cash; card = credit/debit card, PayPal, or payment app" },
-        payee_type: { type: "string", enum: ["ind", "part", "corp"], default: "ind", description: "ind = individual/sole prop/single-member LLC; part = partnership; corp = C or S corp" },
-        paid_for: { type: "string", enum: ["svc", "legal", "med", "goods"], default: "svc", description: "svc = services; legal = attorney; med = medical/health care; goods = merchandise only" },
-        in_course_of_business: { type: "boolean", default: true, description: "true if paid in the course of your business, false if personal" }
-      },
-      required: ["amount_usd"]
-    },
+    description: "Check which IRS form a US contractor payment likely needs for 2026: Form 1099-NEC (services, attorneys) or Form 1099-MISC box 6 (medical and health care payments, even to corporations). $2,000 threshold; NEC due Feb 1, 2027. General info, not tax advice. Never pass SSNs/EINs.",
+    inputSchema: { type: "object", properties: { amount_usd: { type: ["number", "string"] }, payment_method: { type: "string", enum: ["direct", "card"], default: "direct" }, payee_type: { type: "string", enum: ["ind", "part", "corp"], default: "ind" }, paid_for: { type: "string", enum: ["svc", "legal", "med", "goods"], default: "svc" }, in_course_of_business: { type: "boolean", default: true } }, required: ["amount_usd"] },
     run: nec1099Check
+  },
+  {
+    name: "nec_1099_batch_check",
+    title: "W9 Wrangler: Batch 2026 1099-NEC screener & IRS 2027 penalty calculator",
+    description: "Screen a list of US contractors in one call for 2026 Form 1099-NEC (or 1099-MISC for medical payments) filing ($2,000 threshold, NEC due Feb 1, 2027), 10+ e-file rule, 24% backup withholding for missing W-9s, and IRS 2027 late-filing penalty tiers ($60/$130/$340/$690). Never pass SSNs/EINs.",
+    inputSchema: { type: "object", properties: { contractors: { type: "array", items: { type: "object", properties: { label: { type: "string" }, amount_usd: { type: ["number", "string"] }, payment_method: { type: "string", enum: ["direct", "card"] }, payee_type: { type: "string", enum: ["ind", "part", "corp"] }, paid_for: { type: "string", enum: ["svc", "legal", "med", "goods"] }, in_course_of_business: { type: "boolean" }, missing_w9: { type: "boolean" } }, required: ["amount_usd"] } } }, required: ["contractors"] },
+    run: nec1099BatchCheck
   },
   {
     name: "w9_request_email",
     title: "W9 Wrangler: W-9 request email (US)",
-    description: "Generate a polite, ready-to-send email requesting Form W-9 from a US contractor, including the official IRS fw9.pdf link and a reminder not to send SSNs/EINs as plain email attachments.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        business_name: { type: "string", description: "Your business name, e.g. 'Acme Studio LLC'" },
-        contractor_first_name: { type: "string", description: "Contractor first name, e.g. 'Jordan'" },
-        reply_by: { type: "string", description: "Optional target date, YYYY-MM-DD or plain text" }
-      }
-    },
+    description: "Generate a polite W-9 request email with the official IRS fw9.pdf link and a reminder not to send SSNs/EINs as plain email attachments.",
+    inputSchema: { type: "object", properties: { business_name: { type: "string" }, contractor_first_name: { type: "string" }, reply_by: { type: "string" } } },
     run: w9RequestEmail
   },
   {
     name: "food_cost_calc",
     title: "PrepPilot: food cost & portion calculator (DE)",
-    description: "Calculate cost of goods per portion (Wareneinsatz), net weight per portion, food-cost percentage, optional target selling price, and LMIV allergens for a German meal-prep or catering recipe. Pure deterministic math, nothing stored.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        dish_name: { type: "string" },
-        portions: { type: "number", default: 10 },
-        selling_price_gross_eur: { type: ["number", "string"], description: "Gross selling price per portion in EUR" },
-        vat_percent: { type: "number", enum: [7, 19], default: 7 },
-        target_food_cost_percent: { type: ["number", "string"], description: "Optional target food-cost % to compute suggested gross price" },
-        ingredients: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              name: { type: "string" },
-              grams: { type: ["number", "string"] },
-              price_per_kg_eur: { type: ["number", "string"] },
-              allergens: { type: "array", items: { type: ["string", "number"] }, description: "LMIV allergen names or indices (0..13)" }
-            },
-            required: ["name", "grams", "price_per_kg_eur"]
-          }
-        }
-      },
-      required: ["ingredients"]
-    },
+    description: "Calculate cost per portion (Wareneinsatz), net weight, food-cost %, optional target gross price, and LMIV allergens for German meal-prep/catering recipes.",
+    inputSchema: { type: "object", properties: { dish_name: { type: "string" }, portions: { type: "number", default: 10 }, selling_price_gross_eur: { type: ["number", "string"] }, vat_percent: { type: "number", enum: [7, 19], default: 7 }, target_food_cost_percent: { type: ["number", "string"] }, ingredients: { type: "array", items: { type: "object", properties: { name: { type: "string" }, grams: { type: ["number", "string"] }, price_per_kg_eur: { type: ["number", "string"] }, allergens: { type: "array", items: { type: ["string", "number"] } } }, required: ["name", "grams", "price_per_kg_eur"] } } }, required: ["ingredients"] },
     run: foodCostCalc
   },
   {
     name: "allergen_label_text",
     title: "PrepPilot: LMIV allergen label text (DE)",
-    description: "Build a German LMIV-style ingredient label with ingredients sorted by weight descending, allergens highlighted in UPPERCASE, a 'Enthält:' allergen summary, net weight per portion, use-by date, and storage note. Helper only, not legal advice.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        dish_name: { type: "string" },
-        portions: { type: "number", default: 10 },
-        use_by_date: { type: "string", description: "YYYY-MM-DD" },
-        storage: { type: "string", default: "Gekühlt bei max. +7 °C lagern." },
-        maker: { type: "string", description: "Name and address of producer" },
-        ingredients: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              name: { type: "string" },
-              grams: { type: ["number", "string"] },
-              allergens: { type: "array", items: { type: ["string", "number"] } }
-            },
-            required: ["name", "grams"]
-          }
-        }
-      },
-      required: ["ingredients"]
-    },
+    description: "Build a German LMIV ingredient list sorted by weight descending with allergens highlighted, Enthält summary, net weight, use-by date, and storage note.",
+    inputSchema: { type: "object", properties: { dish_name: { type: "string" }, portions: { type: "number", default: 10 }, use_by_date: { type: "string" }, storage: { type: "string" }, maker: { type: "string" }, ingredients: { type: "array", items: { type: "object", properties: { name: { type: "string" }, grams: { type: ["number", "string"] }, allergens: { type: "array", items: { type: ["string", "number"] } } }, required: ["name", "grams"] } } }, required: ["ingredients"] },
     run: allergenLabelText
   },
   {
     name: "kfz_kva_build",
     title: "WerkstattOS: Kfz-Kostenvoranschlag builder (DE)",
-    description: "Build a German car-workshop cost estimate (Kfz-Kostenvoranschlag) with 19% VAT or Kleinunternehmer (§ 19 UStG), job presets (bremsen, inspektion, reifen, huau, batterie, fehler) or custom line items, plus a ready WhatsApp approval message. Preset prices are example values only.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        workshop_name: { type: "string" },
-        workshop_address: { type: "string" },
-        workshop_contact: { type: "string" },
-        customer_name: { type: "string" },
-        vehicle: { type: "string", description: "Make, model, year" },
-        license_plate: { type: "string" },
-        vin: { type: "string" },
-        mileage_km: { type: ["number", "string"] },
-        kva_number: { type: "string" },
-        date: { type: "string", description: "YYYY-MM-DD" },
-        valid_until: { type: "string", description: "YYYY-MM-DD" },
-        binding_type: { type: "string", enum: ["unverbindlich", "verbindlich"], default: "unverbindlich" },
-        kleinunternehmer_19: { type: "boolean", default: false, description: "true to omit 19% VAT and add § 19 UStG note" },
-        customer_note: { type: "string" },
-        preset: { type: "string", enum: Object.keys(KVA_PRESETS), description: "Optional job preset with example prices" },
-        items: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              kind: { type: "string", enum: ["Teil", "Arbeit"] },
-              desc: { type: "string" },
-              qty: { type: ["number", "string"] },
-              unit: { type: "string" },
-              unit_price_net_eur: { type: ["number", "string"] }
-            },
-            required: ["desc", "qty", "unit_price_net_eur"]
-          }
-        }
-      }
-    },
+    description: "Build a German car-workshop cost estimate (KVA) with 19% VAT or Kleinunternehmer (§ 19 UStG), 6 job presets or custom items, and WhatsApp approval text.",
+    inputSchema: { type: "object", properties: { workshop_name: { type: "string" }, workshop_address: { type: "string" }, workshop_contact: { type: "string" }, customer_name: { type: "string" }, vehicle: { type: "string" }, license_plate: { type: "string" }, vin: { type: "string" }, mileage_km: { type: ["number", "string"] }, kva_number: { type: "string" }, date: { type: "string" }, valid_until: { type: "string" }, binding_type: { type: "string", enum: ["unverbindlich", "verbindlich"] }, kleinunternehmer_19: { type: "boolean" }, customer_note: { type: "string" }, preset: { type: "string", enum: Object.keys(KVA_PRESETS) }, items: { type: "array", items: { type: "object", properties: { kind: { type: "string", enum: ["Teil", "Arbeit"] }, desc: { type: "string" }, qty: { type: ["number", "string"] }, unit: { type: "string" }, unit_price_net_eur: { type: ["number", "string"] } }, required: ["desc", "qty", "unit_price_net_eur"] } } } },
     run: kfzKvaBuild
+  },
+  {
+    name: "kleinunternehmer_check",
+    title: "WerkstattOS: German § 19 UStG Kleinunternehmer 2025/2026 checker",
+    description: "Check German Kleinunternehmer eligibility under the reformed § 19 UStG thresholds (25,000 EUR net prior year / 100,000 EUR net current year, plus founding-year rule) and calculate remaining net headroom.",
+    inputSchema: { type: "object", properties: { prior_year_net_eur: { type: ["number", "string"], description: "Prior calendar year net turnover in EUR" }, current_year_net_eur: { type: ["number", "string"], description: "Current year net turnover so far in EUR" }, founded_this_year: { type: "boolean", default: false } }, required: ["current_year_net_eur"] },
+    run: kleinunternehmerCheck
   },
   {
     name: "goae_kuerzung_check",
     title: "AbrechnungsLotse: GOÄ-Kürzung checklist (DE)",
-    description: "Return an ordered German GOÄ checklist and customizable patient cover letter block when a private insurer (PKV) cuts a medical practice bill. Supports reasons: faktor, analog, ausschluss, notwendig, form, tarif. Checklist only, no legal advice, no patient data.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        reason: { type: "string", enum: Object.keys(GOAE_CATS), default: "faktor", description: "faktor, analog, ausschluss, notwendig, form, or tarif" }
-      },
-      required: ["reason"]
-    },
+    description: "Return an ordered German GOÄ-Kürzung checklist and patient cover letter block by reason (faktor, analog, ausschluss, notwendig, form, tarif). No patient data, no legal advice.",
+    inputSchema: { type: "object", properties: { reason: { type: "string", enum: Object.keys(GOAE_CATS), default: "faktor" } }, required: ["reason"] },
     run: goaeKuerzungCheck
+  },
+  {
+    name: "goae_faktor_rechner",
+    title: "AbrechnungsLotse: GOÄ-Schwellenwert & Faktor calculator (DE)",
+    description: "Calculate exact German GOÄ fee (Punktzahl × 5.82873 Cent × Faktor) across personal (2.3/3.5), technical A/E/O (1.8/2.5), and lab M (1.15/1.3) tiers and flag § 12 Abs. 3 / § 2 GOÄ requirements. Pure math, no patient data.",
+    inputSchema: { type: "object", properties: { punktzahl: { type: ["number", "string"], description: "GOÄ Punktzahl" }, faktor: { type: ["number", "string"], description: "Steigerungsfaktor, e.g. 2.3 or 3.5" }, leistungsart: { type: "string", enum: ["persoenlich", "technisch", "labor"], default: "persoenlich" } }, required: ["punktzahl"] },
+    run: goaeFaktorRechner
+  },
+  {
+    name: "bot_handoff_pack",
+    title: "Werkbank Bot-Relay: Multi-bot handoff contract builder",
+    description: "Package a compact, zero-dilution multi-agent handoff contract (Markdown + trace ID + missing-context warnings) when passing a task from one AI bot (e.g. Claude, Cursor, Codex, Grok) to another without losing constraints, evidence, or approval boundaries.",
+    inputSchema: { type: "object", properties: { from_agent: { type: "string" }, to_agent: { type: "string" }, goal: { type: "string" }, done: { type: "array", items: { type: "string" } }, open_items: { type: "array", items: { type: "string" } }, constraints: { type: "array", items: { type: "string" } }, forbidden_actions: { type: "array", items: { type: "string" } }, evidence_urls: { type: "array", items: { type: "string" } }, stop_condition: { type: "string" } }, required: ["goal"] },
+    run: botHandoffPack
+  },
+  {
+    name: "bot_gate_check",
+    title: "Werkbank Bot-Relay: Multi-bot action approval gate",
+    description: "Deterministic safety gate for autonomous or multi-bot workflows. Evaluates a proposed action (publish, send_email, post_social, git_push, spend_money, delete_data, read_only) and returns ALLOW, HOLD_FOR_HUMAN, or BLOCK with explicit reasons.",
+    inputSchema: { type: "object", properties: { action_type: { type: "string", enum: ["read_only", "publish", "send_email", "post_social", "git_push", "spend_money", "delete_data"] }, action_summary: { type: "string" }, reversible: { type: "boolean", default: true }, touches_external_users: { type: "boolean", default: false }, has_human_approval: { type: "boolean", default: false }, contains_pii: { type: "boolean", default: false } }, required: ["action_type"] },
+    run: botGateCheck
   }
 ];
