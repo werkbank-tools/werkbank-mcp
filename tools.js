@@ -31,7 +31,7 @@ const numUS = (v) => { if (typeof v === "number") return isFinite(v) ? v : 0; co
 const eurDE = (n) => (isFinite(n) ? n : 0).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 const r2 = (n) => Math.round((isFinite(n) ? n : 0) * 100) / 100;
 
-// ─── 1. InboxChef (DE + EN) ──────────────────────────────────────────────────
+// ─── 1. Helm (DE + EN) ──────────────────────────────────────────────────
 const SC_DE = {
   cancel: {
     n: "Termin absagen",
@@ -823,7 +823,7 @@ export function botGateCheck(a = {}) {
 export const TOOLS = [
   {
     name: "inboxchef_reply",
-    title: "InboxChef: Business email reply template (DE & EN)",
+    title: "Helm: Business email reply template (DE & EN)",
     description: "Write a short, polite German or English business email reply (cancel, reschedule, politely decline, follow up, confirm; Sie/du or formal/casual). Free, deterministic, nothing stored.",
     inputSchema: { type: "object", properties: { intent: { type: "string", enum: Object.keys(SC_DE) }, language: { type: "string", enum: ["de", "en"], default: "de" }, formality: { type: "string", enum: ["sie", "du", "formal", "casual"], default: "sie" }, recipient_name: { type: "string" }, sender_name: { type: "string" }, topic: { type: "string" }, alternative: { type: "string" }, reason: { type: "string" } }, required: ["intent"] },
     run: inboxchefReply
