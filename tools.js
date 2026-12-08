@@ -1,12 +1,12 @@
-// Werkbank Free Tools MCP (v0.3.1) — 16 offline, stateless tools for AI agents.
+// Werkbank Free Tools MCP (v0.5.0) — 21 offline, stateless tools for AI agents.
 // Pure functions: no network calls, no accounts, nothing stored.
 
 const BASE = "https://werkbank-tools.github.io/startup-test-pages/";
 const UTM = "utm_source=mcp&utm_medium=agent&utm_campaign=handlanger";
 const link = (rel, extra = "") => BASE + rel + "?" + (extra ? extra + "&" : "") + UTM;
 
-const PAGE_IC_DE = "de/inboxchef/antwort-vorlagen-generator.html";
-const PAGE_IC_US = "us/inboxchef/email-reply-generator.html";
+const PAGE_IC_DE = "de/helm/antwort-vorlagen-generator.html";
+const PAGE_IC_US = "us/helm/email-reply-generator.html";
 const PAGE_EB = "de/belegbote/eigenbeleg-generator.html";
 const PAGE_ER = "de/belegbote/e-rechnung-2027-pflicht-checker.html";
 const PAGE_BW = "de/belegbote/bewirtungsbeleg-generator.html";
@@ -253,11 +253,13 @@ export function erechnung2027Check(a = {}) {
   };
 }
 
+const BW_VAT_NOTE = "Seit 01.01.2026 gilt für Speisen in der Gastronomie 7 % (§ 12 Abs. 2 Nr. 15 UStG), für Getränke weiterhin 19 %. Bei gemischten Rechnungen die Netto-, Steuer- und Bruttobeträge aus der Restaurantrechnung übernehmen; maßgeblich ist der Kassenbeleg.";
 const BW_NOTE = "Hinweis: Hilfsmittel ohne Gewähr, keine Steuerberatung. Bewirtungskosten sind nach § 4 Abs. 5 Nr. 2 EStG zu 70 % als Betriebsausgabe abzugsfähig (30 % nicht abzugsfähig); die Vorsteuer ist bei ordnungsgemäßer Rechnung in der Regel zu 100 % abziehbar. Original-Kassenbon anheften und unterschreiben.";
 
 export function bewirtungsbelegBuild(a = {}) {
   const net = numDE(a.amount_net_eur);
   const vatRate = Number(a.vat_percent) === 7 ? 7 : 19;
+  const vatAssumed = a.vat_percent == null || a.vat_percent === "";
   const grossIn = numDE(a.amount_gross_eur);
   const tip = numDE(a.tip_eur);
   const baseNet = net > 0 ? net : (grossIn > 0 ? r2(grossIn / (1 + vatRate / 100)) : 0);
@@ -285,7 +287,8 @@ export function bewirtungsbelegBuild(a = {}) {
 
   const text = "Bewirtungsbeleg (Angaben nach § 4 Abs. 5 Nr. 2 EStG)\n\n" +
     Object.entries(fields).map(([k, v]) => k + ": " + v).join("\n") +
-    "\n\nSteuerliche Aufteilung (Orientierung):\n" +
+    "\nUSt.-Satz: " + BW_VAT_NOTE + "\n" +
+    "\nSteuerliche Aufteilung (Orientierung):\n" +
     "- 70 % abzugsfähige Betriebsausgabe (netto + Trinkgeld): " + eurDE(deductible70) + "\n" +
     "- 30 % nicht abzugsfähiger Anteil: " + eurDE(nonDeductible30) + "\n" +
     "- Vorsteuer (100 %, sofern vorsteuerabzugsberechtigt): " + eurDE(vat) + "\n\n" +
@@ -295,6 +298,9 @@ export function bewirtungsbelegBuild(a = {}) {
   return {
     fields,
     tax_split: { net_eur: baseNet, vat_eur: vat, gross_eur: gross, tip_eur: tip, total_eur: totalWithTip, deductible_70_eur: deductible70, non_deductible_30_eur: nonDeductible30, input_vat_100_eur: vat },
+    vat_percent_used: vatRate,
+    vat_rate_assumed_default: vatAssumed,
+    vat_note: (vatAssumed ? "Es wurde kein vat_percent übergeben: Standard 19 % angenommen. " : "") + BW_VAT_NOTE,
     missing_fields: missing,
     over_250_notice: gross > 250 ? "Über 250 € brutto: Rechnung muss vollständige Pflichtangaben inkl. Namen/Anschrift des bewirtenden Unternehmens enthalten." : "",
     document_text: text,
@@ -701,13 +707,23 @@ export function goaeFaktorRechner(a = {}) {
   const betrag = r2(points * GOAE_PUNKTWERT_EUR * factor);
   const schwellenBetrag = r2(points * GOAE_PUNKTWERT_EUR * tier.schwellenwert);
   const hoechstBetrag = r2(points * GOAE_PUNKTWERT_EUR * tier.hoechstsatz);
+  const dec = (n) => String(n).replace(".", ","); // German decimal comma in German text
   let requirement;
+  let faktorZulaessig = true;
+  let honorarvereinbarungMoeglich = false;
   if (factor > tier.hoechstsatz) {
-    requirement = `Faktor ${factor} liegt über dem Höchstsatz (${tier.hoechstsatz}): vorab schriftliche Honorarvereinbarung nach § 2 GOÄ erforderlich.`;
+    if (tierKey === "persoenlich") {
+      honorarvereinbarungMoeglich = true;
+      requirement = `Faktor ${dec(factor)} liegt über dem Höchstsatz (${dec(tier.hoechstsatz)}): vorab schriftliche Honorarvereinbarung nach § 2 GOÄ erforderlich.`;
+    } else {
+      // § 2 Abs. 3 GOÄ: no fee agreement for sections A, E, M and O
+      faktorZulaessig = false;
+      requirement = `Faktor ${dec(factor)} liegt über dem Höchstsatz (${dec(tier.hoechstsatz)}): nicht zulässig. Für Leistungen der Abschnitte A, E, M und O ist eine abweichende Honorarvereinbarung ausgeschlossen (§ 2 Abs. 3 GOÄ); berechnet werden kann höchstens der Höchstsatz.`;
+    }
   } else if (factor > tier.schwellenwert) {
-    requirement = `Faktor ${factor} liegt über dem Schwellenwert (${tier.schwellenwert}): patienten- und leistungsbezogene schriftliche Begründung auf der Rechnung erforderlich (§ 12 Abs. 3 / § 5 Abs. 2 GOÄ).`;
+    requirement = `Faktor ${dec(factor)} liegt über dem Schwellenwert (${dec(tier.schwellenwert)}): patienten- und leistungsbezogene schriftliche Begründung auf der Rechnung erforderlich (§ 12 Abs. 3 / § 5 Abs. 2 GOÄ).`;
   } else {
-    requirement = `Faktor ${factor} liegt bis zum Regelhöchstsatz/Schwellenwert (${tier.schwellenwert}): keine besondere Begründungspflicht nach § 12 Abs. 3 GOÄ.`;
+    requirement = `Faktor ${dec(factor)} liegt bis zum Regelhöchstsatz/Schwellenwert (${dec(tier.schwellenwert)}): keine besondere Begründungspflicht nach § 12 Abs. 3 GOÄ.`;
   }
   return {
     leistungsart: tier.label,
@@ -721,6 +737,8 @@ export function goaeFaktorRechner(a = {}) {
     schwellenwert_eur: schwellenBetrag,
     hoechstsatz: tier.hoechstsatz,
     hoechstsatz_eur: hoechstBetrag,
+    faktor_zulaessig: faktorZulaessig,
+    honorarvereinbarung_moeglich: honorarvereinbarungMoeglich,
     requirement,
     note: AL_NOTE,
     human_tool: link(PAGE_GF)
@@ -940,15 +958,19 @@ export function minijobMindestlohnCheck(a = {}) {
   const pay = r2(w * hm);
   const annual = a.planned_annual_eur != null && a.planned_annual_eur !== "" ? numDE(a.planned_annual_eur) : r2(pay * 12);
   const status = pay <= y.lim && annual <= y.lim * 12 ? "minijob" : pay <= 2000 ? "uebergangsbereich" : "regular";
+  const statusLabel = pick(lang,
+    { minijob: "Minijob", uebergangsbereich: "transition zone (Midijob)", regular: "regular employment" }[status],
+    { minijob: "Minijob (geringfügige Beschäftigung)", uebergangsbereich: "Übergangsbereich (Midijob)", regular: "reguläre sozialversicherungspflichtige Beschäftigung" }[status]);
   return {
     year, minimum_wage_eur: y.mw, limit_month_eur: y.lim, limit_year_eur: y.lim * 12, max_in_exception_month_eur: y.lim * 2,
     hourly_wage_eur: w, monthly_hours: r2(hm), monthly_pay_eur: pay, annual_pay_eur: r2(annual),
     meets_minimum_wage: w >= y.mw, shortfall_per_hour_eur: r2(Math.max(0, y.mw - w)),
     max_hours_per_month: w > 0 ? Math.floor((y.lim / w) * 10) / 10 : null,
     status,
+    status_label: statusLabel,
     summary: pick(lang,
-      `${year}: minimum wage ${y.mw.toFixed(2)} EUR/h (${w >= y.mw ? "met" : "NOT met"}); pay ${pay.toFixed(2)} EUR/month vs. limit ${y.lim} EUR; status: ${status}.`,
-      `${year}: Mindestlohn ${eurDE(y.mw)}/Std. (${w >= y.mw ? "erreicht" : "NICHT erreicht"}); Verdienst ${eurDE(pay)}/Monat bei Grenze ${eurDE(y.lim)}; Einordnung: ${status}.`),
+      `${year}: minimum wage ${y.mw.toFixed(2)} EUR/h (${w >= y.mw ? "met" : "NOT met"}); pay ${pay.toFixed(2)} EUR/month vs. limit ${y.lim} EUR; status: ${statusLabel}.`,
+      `${year}: Mindestlohn ${eurDE(y.mw)}/Std. (${w >= y.mw ? "erreicht" : "NICHT erreicht"}); Verdienst ${eurDE(pay)}/Monat bei Grenze ${eurDE(y.lim)}; Einordnung: ${statusLabel}.`),
     exception_rule: pick(lang, "Unforeseeable overrun allowed in up to 2 calendar months within 12 months, up to 2 × the limit (§ 8 (1b) SGB IV).", "Unvorhersehbares Überschreiten in bis zu 2 Kalendermonaten innerhalb von 12 Monaten bis zum Doppelten der Grenze zulässig (§ 8 Abs. 1b SGB IV)."),
     sources: MJ_SOURCES,
     note: pick(lang, "General information, not legal advice. Exceptions to the minimum wage: § 22 MiLoG.", "Allgemeine Information, keine Rechtsberatung. Ausnahmen vom Mindestlohn: § 22 MiLoG."),
@@ -1046,6 +1068,9 @@ export function irsIris1099Prep(a = {}) {
     const m = (k, th, lab, corpOk) => { const x = v(k); if (x <= 0) return; if (corp && !corpOk) { warn.push(lab + ": payments to corporations generally not reportable."); return; } if (x >= th) { misc = true; why.push(lab + " >= $" + th.toLocaleString("en-US")); } };
     m("misc_box1_rents_usd", 2000, "MISC box 1", false); m("misc_box2_royalties_usd", 10, "MISC box 2", false); m("misc_box3_other_usd", 2000, "MISC box 3", false); m("misc_box6_medical_usd", 2000, "MISC box 6", true); m("misc_box10_attorney_gross_usd", 600, "MISC box 10", true);
     if (v("misc_box4_withheld_usd") > 0) { misc = true; why.push("MISC box 4 backup withholding: file regardless of amount"); }
+    if (!nec && !misc) why.push(corp
+      ? "No 1099 for this payee based on the amounts given: corporations are generally not reportable (exceptions: attorney fees, medical payments) and no backup withholding was entered."
+      : "No 1099 for this payee based on the amounts given: below the 2026 thresholds (NEC box 1a $2,000; MISC rents and other income $2,000, royalties $10, medical $2,000, attorney $600) and no backup withholding.");
     if (nec) nNec++; if (misc) nMisc++;
     return { payee: p.label || "Payee " + (i + 1), forms: [nec ? "1099-NEC" : null, misc ? "1099-MISC" : null].filter(Boolean), why, warnings: warn };
   });
@@ -1094,7 +1119,7 @@ export const TOOLS = [
     name: "bewirtungsbeleg_build",
     title: "BelegBote: German Bewirtungsbeleg (70/30 meal receipt)",
     description: "Build a German business-meal receipt (Bewirtungsbeleg) with exact 70% deductible / 30% non-deductible tax split (§ 4 Abs. 5 Nr. 2 EStG), 100% Vorsteuer note, missing-field check, and printable text.",
-    inputSchema: { type: "object", properties: { date: { type: "string" }, restaurant: { type: "string" }, attendees: { type: ["array", "string"] }, host: { type: "string" }, occasion: { type: "string" }, amount_gross_eur: { type: ["number", "string"] }, amount_net_eur: { type: ["number", "string"] }, vat_percent: { type: "number", enum: [7, 19], default: 19 }, tip_eur: { type: ["number", "string"] } }, required: ["date", "restaurant", "occasion"] },
+    inputSchema: { type: "object", properties: { date: { type: "string" }, restaurant: { type: "string" }, attendees: { type: ["array", "string"] }, host: { type: "string" }, occasion: { type: "string" }, amount_gross_eur: { type: ["number", "string"] }, amount_net_eur: { type: ["number", "string"] }, vat_percent: { type: "number", enum: [7, 19], default: 19, description: "VAT rate on the bill: 7 for food in restaurants since 2026-01-01, 19 for drinks (and before 2026). Mixed bills: use the amounts from the restaurant receipt." }, tip_eur: { type: ["number", "string"] } }, required: ["date", "restaurant", "occasion"] },
     run: bewirtungsbelegBuild
   },
   {
@@ -1156,7 +1181,7 @@ export const TOOLS = [
   {
     name: "goae_faktor_rechner",
     title: "AbrechnungsLotse: GOÄ-Schwellenwert & Faktor calculator (DE)",
-    description: "Calculate exact German GOÄ fee (Punktzahl × 5.82873 Cent × Faktor) across personal (2.3/3.5), technical A/E/O (1.8/2.5), and lab M (1.15/1.3) tiers and flag § 12 Abs. 3 / § 2 GOÄ requirements. Pure math, no patient data.",
+    description: "Calculate exact German GOÄ fee (Punktzahl × 5.82873 Cent × Faktor) across personal (2.3/3.5), technical A/E/O (1.8/2.5), and lab M (1.15/1.3) tiers and flag § 12 Abs. 3 / § 2 GOÄ requirements (no fee agreement for sections A, E, M, O: § 2 Abs. 3 GOÄ). Pure math, no patient data.",
     inputSchema: { type: "object", properties: { punktzahl: { type: ["number", "string"], description: "GOÄ Punktzahl" }, faktor: { type: ["number", "string"], description: "Steigerungsfaktor, e.g. 2.3 or 3.5" }, leistungsart: { type: "string", enum: ["persoenlich", "technisch", "labor"], default: "persoenlich" } }, required: ["punktzahl"] },
     run: goaeFaktorRechner
   },

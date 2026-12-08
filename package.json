@@ -35,7 +35,7 @@
   "license": "MIT",
   "homepage": "https://werkbank-tools.github.io/",
   "scripts": {
-    "test": "node test.js"
+    "test": "node test.js && node test-fixes.js"
   },
   "repository": {
     "type": "git",
