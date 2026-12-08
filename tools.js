@@ -920,7 +920,147 @@ export function beaconPreflight(a = {}) {
   };
 }
 
-// ─── Exported MCP Tool Registry (17 tools) ───────────────────────────────────
+// ─── Exported MCP Tool Registry (21 tools) ───────────────────────────────────
+// ─── v0.5.0: four new free tools (Dec 8, 2026). Every figure cites an official source. ───
+const PAGE_MJ = "de/werkzeuge/minijob-mindestlohn-check-2027.html";
+const PAGE_KA = "de/werkzeuge/kassen-meldung-146a-helfer.html";
+const PAGE_EP = "de/werkzeuge/epa-praxis-checkliste.html";
+const PAGE_IR = "us/tools/irs-iris-1099-prep.html";
+const pick = (lang, en, de) => (lang === "de" ? de : en);
+
+// Minijob: MiLoV5 § 1 (13.90 / 14.60 EUR), § 8 (1a) SGB IV (minimum wage × 130 ÷ 3, rounded up), § 8 (1b), § 20 (2) SGB IV.
+const MJ_YEARS = { 2026: { mw: 13.9, lim: 603 }, 2027: { mw: 14.6, lim: 633 } };
+const MJ_SOURCES = ["MiLoV5 § 1: https://www.gesetze-im-internet.de/milov5/BJNR10C0A0025.html", "§ 8 SGB IV: https://www.gesetze-im-internet.de/sgb_4/__8.html", "§ 20 SGB IV: https://www.gesetze-im-internet.de/sgb_4/__20.html", "Minijob-Zentrale: https://magazin.minijob-zentrale.de/minijob-grenze-2027/"];
+export function minijobMindestlohnCheck(a = {}) {
+  const lang = a.language === "en" ? "en" : "de";
+  const year = String(a.year || "2027") === "2026" ? 2026 : 2027;
+  const y = MJ_YEARS[year];
+  const w = numDE(a.hourly_wage_eur), h = numDE(a.hours);
+  const hm = a.hours_per === "week" ? (h * 13) / 3 : h;
+  const pay = r2(w * hm);
+  const annual = a.planned_annual_eur != null && a.planned_annual_eur !== "" ? numDE(a.planned_annual_eur) : r2(pay * 12);
+  const status = pay <= y.lim && annual <= y.lim * 12 ? "minijob" : pay <= 2000 ? "uebergangsbereich" : "regular";
+  return {
+    year, minimum_wage_eur: y.mw, limit_month_eur: y.lim, limit_year_eur: y.lim * 12, max_in_exception_month_eur: y.lim * 2,
+    hourly_wage_eur: w, monthly_hours: r2(hm), monthly_pay_eur: pay, annual_pay_eur: r2(annual),
+    meets_minimum_wage: w >= y.mw, shortfall_per_hour_eur: r2(Math.max(0, y.mw - w)),
+    max_hours_per_month: w > 0 ? Math.floor((y.lim / w) * 10) / 10 : null,
+    status,
+    summary: pick(lang,
+      `${year}: minimum wage ${y.mw.toFixed(2)} EUR/h (${w >= y.mw ? "met" : "NOT met"}); pay ${pay.toFixed(2)} EUR/month vs. limit ${y.lim} EUR; status: ${status}.`,
+      `${year}: Mindestlohn ${eurDE(y.mw)}/Std. (${w >= y.mw ? "erreicht" : "NICHT erreicht"}); Verdienst ${eurDE(pay)}/Monat bei Grenze ${eurDE(y.lim)}; Einordnung: ${status}.`),
+    exception_rule: pick(lang, "Unforeseeable overrun allowed in up to 2 calendar months within 12 months, up to 2 × the limit (§ 8 (1b) SGB IV).", "Unvorhersehbares Überschreiten in bis zu 2 Kalendermonaten innerhalb von 12 Monaten bis zum Doppelten der Grenze zulässig (§ 8 Abs. 1b SGB IV)."),
+    sources: MJ_SOURCES,
+    note: pick(lang, "General information, not legal advice. Exceptions to the minimum wage: § 22 MiLoG.", "Allgemeine Information, keine Rechtsberatung. Ausnahmen vom Mindestlohn: § 22 MiLoG."),
+    human_tool: link(PAGE_MJ, "lang=" + lang)
+  };
+}
+
+// § 146a (4) AO: one month after purchase/retirement; systems bought before 1 Jul 2025 due 31 Jul 2025 (BMF 28.06.2024).
+const KA_ART = ["Computergestützte/PC-Kassensysteme", "Tablet-/App-Kassen-Systeme", "Elektronische Registrierkassen", "Taxameter", "Wegstreckenzähler"];
+const KA_BAU = ["keine Angabe", "SD-Karte", "USB-Stick", "Cloud"];
+function kaPlusMonth(iso) {
+  const [Y, M, D] = String(iso).split("-").map(Number);
+  let y = Y, m = M + 1; if (m > 12) { m = 1; y++; }
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const dt = new Date(Date.UTC(y, m - 1, Math.min(D, last)));
+  if (dt.getUTCDay() === 6) dt.setUTCDate(dt.getUTCDate() + 2); else if (dt.getUTCDay() === 0) dt.setUTCDate(dt.getUTCDate() + 1);
+  return dt.toISOString().slice(0, 10);
+}
+export function kassen146aMeldung(a = {}) {
+  const lang = a.language === "en" ? "en" : "de";
+  const systems = Array.isArray(a.systems) ? a.systems : [];
+  const out = systems.map((s, i) => {
+    const issues = [], deadlines = [];
+    const tse = String(s.tse_serial || "").replace(/\s/g, "");
+    if (tse && !/^[0-9A-Fa-f]{64}$/.test(tse)) issues.push(pick(lang, "TSE serial must be 64 hex characters (0-9, A-F).", "TSE-Seriennummer muss 64 Hex-Zeichen haben (0-9, A-F)."));
+    if (s.bsi_certification_id && !/^\d{4}-\d{4}$/.test(String(s.bsi_certification_id).trim())) issues.push(pick(lang, "BSI certification ID format NNNN-YYYY.", "BSI-Zertifizierungs-ID im Format NNNN-YYYY."));
+    const p = s.purchase_date, r = s.retirement_date;
+    if (!p) issues.push(pick(lang, "Purchase date missing.", "Anschaffungsdatum fehlt."));
+    else if (p < "2025-07-01") {
+      if (r && r < "2025-07-01" && !s.already_reported) deadlines.push(pick(lang, "Retired before 1 Jul 2025 and never reported: no notification needed.", "Vor dem 01.07.2025 außer Betrieb und nie gemeldet: keine Mitteilung nötig."));
+      else deadlines.push(pick(lang, "Initial notification was due by 2025-07-31" + (s.already_reported ? " (reported)." : " (overdue if not yet reported)."), "Erstmitteilung war bis 31.07.2025 fällig" + (s.already_reported ? " (gemeldet)." : " (überfällig, falls noch nicht gemeldet).")));
+    } else deadlines.push(pick(lang, "Report purchase by " + kaPlusMonth(p) + ".", "Anschaffung melden bis " + dfmtDE(kaPlusMonth(p)) + "."));
+    if (r && !(p && p < "2025-07-01" && r < "2025-07-01" && !s.already_reported)) deadlines.push(pick(lang, "Report retirement by " + kaPlusMonth(r) + " (list all other systems of the location again).", "Außerbetriebnahme melden bis " + dfmtDE(kaPlusMonth(r)) + " (alle übrigen Systeme erneut aufführen)."));
+    return {
+      system: i + 1,
+      elster_fields: {
+        "Art des elektronischen Aufzeichnungssystems": KA_ART[+s.type_index || 0], "Software des elektronischen Aufzeichnungssystems": s.software || "", "Software-Version": s.software_version || "",
+        "Seriennummer des elektronischen Aufzeichnungssystems": s.serial_number || "", "Hersteller": s.manufacturer || "", "Modell": s.model || "",
+        "Anschaffung": dfmtDE(p), "Inbetriebnahme": dfmtDE(s.first_use_date), "Außerbetriebnahme": dfmtDE(r), "Grund der Außerbetriebnahme": s.retirement_reason || "",
+        "Seriennummer der TSE": tse.toUpperCase(), "BSI-Zertifizierungs-ID": String(s.bsi_certification_id || "").trim(), "Inbetriebnahme / Aktivierung der TSE": dfmtDE(s.tse_activation_date), "Art / Bauform der TSE": KA_BAU[s.tse_form_index == null ? 1 : +s.tse_form_index] || KA_BAU[1]
+      },
+      deadlines, issues
+    };
+  });
+  return {
+    form: "Mitteilung über elektronische Aufzeichnungssysteme (§ 146a Absatz 4 AO)", location: a.location_name || "", tax_number: a.tax_number || "",
+    "Anzahl der zugeordneten elektronischen Aufzeichnungssysteme": systems.filter((s) => !s.retirement_date).length,
+    systems: out,
+    rules: pick(lang, "One notification per location listing all its systems (Bruttomethode). Deadline one month after purchase or retirement (§ 146a (4) AO); weekend moves to Monday, public holidays also move it (§ 108 (3) AO, not calculated). Submit only via ELSTER or ERiC.", "Eine Mitteilung je Betriebsstätte mit allen Systemen (Bruttomethode). Frist ein Monat nach Anschaffung oder Außerbetriebnahme (§ 146a Abs. 4 AO); Wochenende verschiebt auf Montag, auch Feiertage (§ 108 Abs. 3 AO, nicht berechnet). Übermittlung nur über ELSTER oder ERiC."),
+    sources: ["§ 146a AO: https://www.gesetze-im-internet.de/ao_1977/__146a.html", "BMF 28.06.2024: https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Weitere_Steuerthemen/Abgabenordnung/2024-06-28-mitteilungsverpflichtung-nach-AO.html", "ELSTER: https://www.elster.de/eportal/formulare-leistungen/alleformulare/aufzeichnung146a"],
+    note: pick(lang, "General information, not tax advice. This tool submits nothing.", "Allgemeine Information, keine Steuerberatung. Das Tool übermittelt nichts."),
+    human_tool: link(PAGE_KA, "lang=" + lang)
+  };
+}
+
+// ePA duties for practices: § 347, § 353, § 341 (6) SGB V; gematik; BMG; KBV.
+const EP_ITEMS = [
+  ["tech1", "ePA module in the practice software (PVS) installed and active", "ePA-Modul im PVS installiert und aktiv", "gematik; BMG"],
+  ["tech2", "Proof of ePA components given to the KV/KZV (else 1% fee cut)", "Ausstattungsnachweis an KV/KZV erbracht (sonst 1 % Kürzung)", "§ 341 Abs. 6 SGB V"],
+  ["acc1", "Team knows: eGK gives 90 days of access by default", "Team weiß: eGK gibt standardmäßig 90 Tage Zugriff", "BMG; gematik"],
+  ["acc2", "Objections checked before upload", "Widersprüche vor dem Hochladen geprüft", "§ 353 SGB V; § 347 Abs. 1 S. 2 Nr. 2 SGB V"],
+  ["fill1", "Lab results uploaded", "Laborbefunde eingestellt", "§ 347 Abs. 2 Nr. 1 SGB V"],
+  ["fill2", "Imaging reports uploaded", "Befundberichte bildgebende Diagnostik eingestellt", "§ 347 Abs. 2 Nr. 2 SGB V"],
+  ["fill3", "Procedure reports uploaded", "Befundberichte aus Maßnahmen eingestellt", "§ 347 Abs. 2 Nr. 3 SGB V"],
+  ["fill4", "Electronic doctor's letters uploaded", "eArztbriefe eingestellt", "§ 347 Abs. 2 Nr. 4 SGB V"],
+  ["info1", "Patients told which data are stored", "Patienten informiert, welche Daten eingestellt werden", "§ 347 Abs. 3 S. 2 SGB V"],
+  ["info2", "Objections recorded in the documentation", "Widersprüche in der Dokumentation protokolliert", "§ 347 Abs. 3 S. 3 SGB V"],
+  ["sens1", "Right to object explained before sensitive data (STI, mental illness, abortion)", "Hinweis auf Widerspruchsrecht vor sensiblen Daten (STI, psychische Erkrankungen, Schwangerschaftsabbruch)", "§ 347 Abs. 1 S. 4-5 SGB V"],
+  ["sens2", "Genetic results only with explicit written/electronic consent", "Genetische Befunde nur mit ausdrücklicher schriftlicher/elektronischer Einwilligung", "§ 347 Abs. 1 S. 3 SGB V; § 353 Abs. 3 SGB V"]
+];
+export function epaPraxisCheckliste(a = {}) {
+  const lang = a.language === "en" ? "en" : "de";
+  const done = new Set(Array.isArray(a.done) ? a.done : []);
+  const open = EP_ITEMS.filter((x) => !done.has(x[0])).map((x) => ({ id: x[0], item: lang === "en" ? x[1] : x[2], legal_basis: x[3] }));
+  return {
+    done: EP_ITEMS.length - open.length, total: EP_ITEMS.length, open,
+    key_dates: pick(lang, "Mandatory use and filling since 2025-10-01 (BMG). Medication plan expected nationwide from 2027-01-01 per gematik timeline (KBV). EBM pay for ePA filling ends 2026-12-31 (KBV).", "Nutzungs- und Befüllungspflicht seit 01.10.2025 (BMG). Medikationsplan laut gematik-Zeitplan voraussichtlich ab 01.01.2027 (KBV). EBM-Vergütung der Befüllung endet 31.12.2026 (KBV)."),
+    private_only: a.patients === "pkv" ? pick(lang, "§ 347 SGB V applies to statutory (contract) care; for private patients ePA access is on request only (gematik).", "§ 347 SGB V gilt für die vertragsärztliche Versorgung; bei Privatversicherten Zugriff nur auf Anfrage (gematik).") : undefined,
+    sources: ["gematik: https://www.gematik.de/anwendungen/epa-fuer-alle/praxen", "BMG: https://www.bundesgesundheitsministerium.de/themen/digitalisierung/elektronische-patientenakte/epa-fuer-alle.html", "§ 347 SGB V: https://www.gesetze-im-internet.de/sgb_5/__347.html", "KBV: https://www.kbv.de/html/epa.php"],
+    note: pick(lang, "General information, not legal advice.", "Allgemeine Information, keine Rechtsberatung."),
+    human_tool: link(PAGE_EP, "lang=" + lang)
+  };
+}
+
+// IRS IRIS 1099 prep, tax year 2026: Instructions for Forms 1099-MISC and 1099-NEC (Rev. 12/2026).
+export function irsIris1099Prep(a = {}) {
+  const payees = Array.isArray(a.payees) ? a.payees : [];
+  let nNec = 0, nMisc = 0;
+  const rows = payees.map((p, i) => {
+    const corp = !!p.is_corporation, why = [], warn = [];
+    let nec = false, misc = false;
+    const v = (k) => numUS(p[k]);
+    if (v("nec_box4_withheld_usd") > 0) { nec = true; why.push("NEC box 4 backup withholding: file regardless of amount"); }
+    if (v("nec_box1a_usd") >= 2000) { if (corp && !p.legal_services) warn.push("Box 1a payments to corporations are generally not reportable, except attorney fees."); else { nec = true; why.push("NEC box 1a >= $2,000"); } }
+    const m = (k, th, lab, corpOk) => { const x = v(k); if (x <= 0) return; if (corp && !corpOk) { warn.push(lab + ": payments to corporations generally not reportable."); return; } if (x >= th) { misc = true; why.push(lab + " >= $" + th.toLocaleString("en-US")); } };
+    m("misc_box1_rents_usd", 2000, "MISC box 1", false); m("misc_box2_royalties_usd", 10, "MISC box 2", false); m("misc_box3_other_usd", 2000, "MISC box 3", false); m("misc_box6_medical_usd", 2000, "MISC box 6", true); m("misc_box10_attorney_gross_usd", 600, "MISC box 10", true);
+    if (v("misc_box4_withheld_usd") > 0) { misc = true; why.push("MISC box 4 backup withholding: file regardless of amount"); }
+    if (nec) nNec++; if (misc) nMisc++;
+    return { payee: p.label || "Payee " + (i + 1), forms: [nec ? "1099-NEC" : null, misc ? "1099-MISC" : null].filter(Boolean), why, warnings: warn };
+  });
+  const total = nNec + nMisc + Math.max(0, Math.floor(numUS(a.other_information_returns)));
+  return {
+    tax_year: 2026, payees: rows, forms_1099_nec: nNec, forms_1099_misc: nMisc, total_information_returns: total,
+    e_file_required: total >= 10,
+    due_dates_2027: { "1099-NEC to IRS and recipients": "Mon, Feb 1, 2027", "1099-MISC to recipients": "Mon, Feb 1, 2027", "1099-MISC to recipients (boxes 8, 10)": "Tue, Feb 16, 2027", "1099-MISC to IRS, e-filed": "Wed, Mar 31, 2027", "1099-MISC to IRS, paper": "Mon, Mar 1, 2027" },
+    iris_checklist: ["IRIS Transmitter Control Code (TCC)", "Payer name, TIN, separate address fields", "Recipient name, TIN from Form W-9, street/city/state/ZIP", "Use the IRIS CSV template from the Taxpayer Portal (Upload CSV with Form Data, FAQ #8)", "Download and send payee copies by the deadline"],
+    sources: ["https://www.irs.gov/instructions/i1099mec", "https://www.irs.gov/filing/e-file-information-returns-with-iris", "https://www.irs.gov/businesses/small-businesses-self-employed/a-guide-to-information-returns"],
+    note: "Not tax advice; file via IRS IRIS. Do not pass SSNs or EINs to this tool.",
+    human_tool: link(PAGE_IR)
+  };
+}
+
 export const TOOLS = [
   {
     name: "helm_reply",
@@ -1040,6 +1180,34 @@ export const TOOLS = [
     description: "Score a draft social post (X, Instagram, LinkedIn, Facebook; English or German) 0-100 with 18 deterministic checks R1-R18: length, hook, link and UTM, hashtags, alt text, keyword, engagement bait, AI-slop words, quotes, proof number, hype claims, readability, emoji, one language, shouting, call to action. Returns the biggest fixes first. Free, offline, nothing stored.",
     inputSchema: { type: "object", properties: { text: { type: "string", description: "The draft post text" }, platform: { type: "string", enum: ["x", "instagram", "linkedin", "facebook"], default: "x" }, language: { type: "string", enum: ["auto", "en", "de"], default: "auto" }, keyword: { type: "string", description: "Optional keyword that should appear (first 2 lines on Instagram)" }, alt: { type: "string", description: "Optional image alt text (60-250 chars)" }, has_image: { type: "boolean" }, quotes_checked: { type: "boolean", description: "Set true if any quoted words were verified word for word" } }, required: ["text"] },
     run: beaconPreflight
+  },
+  {
+    name: "minijob_mindestlohn_check",
+    title: "Werkbank: Minijob & minimum wage check 2026/2027 (DE)",
+    description: "Check a German Minijob against the minimum wage (MiLoV5: 13.90 EUR in 2026, 14.60 EUR in 2027) and the Minijob earnings limit (603 / 633 EUR per month, § 8 SGB IV), with max hours, yearly limit, transition zone and the 2-month exception rule. Official sources cited.",
+    inputSchema: { type: "object", properties: { year: { type: "string", enum: ["2026", "2027"], default: "2027" }, hourly_wage_eur: { type: ["number", "string"] }, hours: { type: ["number", "string"] }, hours_per: { type: "string", enum: ["month", "week"], default: "month" }, planned_annual_eur: { type: ["number", "string"] }, language: { type: "string", enum: ["de", "en"], default: "de" } }, required: ["hourly_wage_eur", "hours"] },
+    run: minijobMindestlohnCheck
+  },
+  {
+    name: "kassen_146a_meldung",
+    title: "Werkbank: § 146a AO cash register (TSE) notification helper (DE)",
+    description: "Prepare the German § 146a (4) AO notification of electronic cash registers and TSEs for the ELSTER form: deadlines (one month after purchase or retirement; systems bought before 1 Jul 2025 were due 31 Jul 2025), TSE serial and BSI ID checks, and the ELSTER field names filled in. Submits nothing.",
+    inputSchema: { type: "object", properties: { tax_number: { type: "string" }, location_name: { type: "string" }, language: { type: "string", enum: ["de", "en"], default: "de" }, systems: { type: "array", items: { type: "object", properties: { type_index: { type: "integer", minimum: 0, maximum: 4 }, software: { type: "string" }, software_version: { type: "string" }, serial_number: { type: "string" }, manufacturer: { type: "string" }, model: { type: "string" }, purchase_date: { type: "string", description: "YYYY-MM-DD" }, first_use_date: { type: "string" }, retirement_date: { type: "string" }, retirement_reason: { type: "string" }, tse_serial: { type: "string" }, bsi_certification_id: { type: "string" }, tse_activation_date: { type: "string" }, tse_form_index: { type: "integer", minimum: 0, maximum: 3 }, already_reported: { type: "boolean" } } } } }, required: ["systems"] },
+    run: kassen146aMeldung
+  },
+  {
+    name: "epa_praxis_checkliste",
+    title: "Werkbank: ePA duties checklist for German practices (DE)",
+    description: "Return open items of the German electronic patient record (ePA) duties for medical practices since 1 Oct 2025, each with its legal basis (§ 347, § 353, § 341 (6) SGB V; gematik; BMG; KBV). Pass the ids already done. No patient data.",
+    inputSchema: { type: "object", properties: { done: { type: "array", items: { type: "string", enum: ["tech1", "tech2", "acc1", "acc2", "fill1", "fill2", "fill3", "fill4", "info1", "info2", "sens1", "sens2"] } }, patients: { type: "string", enum: ["gkv", "pkv"], default: "gkv" }, language: { type: "string", enum: ["de", "en"], default: "de" } } },
+    run: epaPraxisCheckliste
+  },
+  {
+    name: "irs_iris_1099_prep",
+    title: "Werkbank: IRS IRIS 1099-NEC/MISC prep, tax year 2026 (US)",
+    description: "Decide which payees need Form 1099-NEC or 1099-MISC for 2026 payments ($2,000 NEC box 1a and MISC boxes 1/3/6; $10 royalties; $600 attorney gross proceeds; any backup withholding; corporation exemptions), the 10-return e-file rule, 2027 due dates and an IRIS field checklist. Not tax advice; file via IRS IRIS. Do not pass SSNs or EINs.",
+    inputSchema: { type: "object", properties: { other_information_returns: { type: "integer", default: 0 }, payees: { type: "array", items: { type: "object", properties: { label: { type: "string" }, is_corporation: { type: "boolean" }, legal_services: { type: "boolean" }, nec_box1a_usd: { type: ["number", "string"] }, nec_box4_withheld_usd: { type: ["number", "string"] }, misc_box1_rents_usd: { type: ["number", "string"] }, misc_box2_royalties_usd: { type: ["number", "string"] }, misc_box3_other_usd: { type: ["number", "string"] }, misc_box6_medical_usd: { type: ["number", "string"] }, misc_box10_attorney_gross_usd: { type: ["number", "string"] }, misc_box4_withheld_usd: { type: ["number", "string"] } } } } }, required: ["payees"] },
+    run: irsIris1099Prep
   }
 ];
 

@@ -9,7 +9,7 @@ Kostenlose Werkbank-Tools für KI-Agenten (MCP, gehostet oder lokal per stdio). 
 - **Official MCP registry:** `io.github.werkbank-tools/werkbank-mcp`
 - **All web tools:** https://werkbank-tools.github.io/startup-test-pages/links.html
 
-## Tools (17 tools for AI agents and businesses)
+## Tools (21 tools for AI agents and businesses)
 
 | Tool | What it does | Web version for people |
 |---|---|---|
@@ -30,6 +30,10 @@ Kostenlose Werkbank-Tools für KI-Agenten (MCP, gehostet oder lokal per stdio). 
 | `goae_kuerzung_check` | Ordered GOÄ-Kürzung checklist and customizable patient cover letter block (no patient data) | [AbrechnungsLotse](https://werkbank-tools.github.io/startup-test-pages/de/abrechnungslotse/goae-kuerzung-checkliste.html) |
 | `goae_faktor_rechner` | German GOÄ fee calculator (Punktwert 5,82873 Cent, tiers 2.3/3.5, 1.8/2.5, 1.15/1.3, justification check) | [AbrechnungsLotse](https://werkbank-tools.github.io/startup-test-pages/de/abrechnungslotse/goae-faktor-rechner.html) |
 | `beacon_preflight` | Social post preflight: 18 checks (R1–R18) for X, Instagram, LinkedIn, Facebook in English or German, score 0–100 with the biggest fixes first | [Beacon Lite](https://werkbank-tools.github.io/suite.html#beacon) |
+| `minijob_mindestlohn_check` | German Minijob check 2026/2027: minimum wage (€13.90 / €14.60, MiLoV5), earnings limit (€603 / €633 per month, § 8 SGB IV), max hours, transition zone, 2-month exception rule | [Werkbank Tools](https://werkbank-tools.github.io/startup-test-pages/de/werkzeuge/minijob-mindestlohn-check-2027.html) |
+| `kassen_146a_meldung` | German § 146a (4) AO cash register and TSE notification: deadlines, field checks, ELSTER field names filled in (submits nothing) | [Werkbank Tools](https://werkbank-tools.github.io/startup-test-pages/de/werkzeuge/kassen-meldung-146a-helfer.html) |
+| `epa_praxis_checkliste` | ePA duties checklist for German practices (§§ 341, 347, 353 SGB V; gematik, BMG, KBV) with open items and legal basis | [Werkbank Tools](https://werkbank-tools.github.io/startup-test-pages/de/werkzeuge/epa-praxis-checkliste.html) |
+| `irs_iris_1099_prep` | US tax year 2026 Form 1099-NEC/MISC prep for IRS IRIS: which payees, 10-return e-file rule, 2027 due dates, IRIS field checklist. Not tax advice; file via IRS IRIS | [Werkbank Tools](https://werkbank-tools.github.io/startup-test-pages/us/tools/irs-iris-1099-prep.html) |
 
 Every tool mirrors the deterministic logic of its free web page and returns a tagged link to the human tool. None of these tools provide tax, legal, or medical advice.
 
@@ -72,5 +76,6 @@ License: MIT. Made by Werkbank, a startup studio.
 
 ## Changelog
 
+- **0.5.0**: four new tools with official sources: `minijob_mindestlohn_check`, `kassen_146a_meldung`, `epa_praxis_checkliste`, `irs_iris_1099_prep`. Each has a free EN/DE web version.
 - **0.4.0**: new tool `beacon_preflight` (18 checks); German thousands dots in numbers ("950.000" = 950000); web links point to the new calculators (E-Rechnung, Bewirtungsbeleg, Kleinunternehmer, GOÄ factor, Bot-Relay).
 - **0.3.2**: `helm_reply` (alias `inboxchef_reply`), tool annotations, hosted remote.

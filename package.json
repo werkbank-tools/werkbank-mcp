@@ -1,7 +1,7 @@
 {
   "name": "@ksystemnotifications/werkbank-mcp",
-  "version": "0.4.0",
-  "description": "17 free offline MCP tools (also hosted, no key) for AI agents: German E-Rechnung 2027, Bewirtungsbeleg 70/30, Eigenbeleg, § 19 UStG Kleinunternehmer, US 2026 1099-NEC single/batch & IRS penalties, DE/EN email replies, food cost & LMIV labels, Kfz-KVA, GOÄ checklist & factor calculator, plus Multi-Bot Handoff & Approval Gate.",
+  "version": "0.5.0",
+  "description": "21 free offline MCP tools (also hosted, no key) for AI agents: German E-Rechnung 2027, Bewirtungsbeleg 70/30, Eigenbeleg, § 19 UStG Kleinunternehmer, US 2026 1099-NEC single/batch & IRS penalties, DE/EN email replies, food cost & LMIV labels, Kfz-KVA, GOÄ checklist & factor calculator, plus Multi-Bot Handoff & Approval Gate.",
   "mcpName": "io.github.werkbank-tools/werkbank-mcp",
   "type": "module",
   "bin": {

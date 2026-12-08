@@ -44,16 +44,20 @@ w({ jsonrpc: "2.0", id: 28, method: "tools/call", params: { name: "erechnung_202
 w({ jsonrpc: "2.0", id: 29, method: "tools/call", params: { name: "beacon_preflight", arguments: { text: "In today's fast-paced world, we are thrilled to unleash a game-changer! #ai #startup #growth #hustle #tech #innovation", platform: "x" } } });
 w({ jsonrpc: "2.0", id: 30, method: "tools/call", params: { name: "beacon_preflight", arguments: { text: "Kostenvoranschlag in 2 Minuten.\nFür freie Werkstätten: Vorlage wählen, PDF oder WhatsApp. Jetzt kostenlos testen, Link in Bio.\n#kfzwerkstatt #werkstatt #kostenvoranschlag", platform: "instagram", keyword: "kostenvoranschlag", alt: "Screenshot des kostenlosen Kfz-Kostenvoranschlag-Generators mit einer Beispielposition Bremsen vorne." } } });
 w({ jsonrpc: "2.0", id: 31, method: "tools/call", params: { name: "goae_faktor_rechner", arguments: { punktzahl: "1.500", faktor: "2,3" } } });
+w({ jsonrpc: "2.0", id: 32, method: "tools/call", params: { name: "minijob_mindestlohn_check", arguments: { year: "2027", hourly_wage_eur: "14,60", hours: 43 } } });
+w({ jsonrpc: "2.0", id: 33, method: "tools/call", params: { name: "kassen_146a_meldung", arguments: { language: "en", systems: [{ purchase_date: "2026-11-28", software: "Kasse X", serial_number: "A1", tse_serial: "00ff", bsi_certification_id: "0123-2024" }] } } });
+w({ jsonrpc: "2.0", id: 34, method: "tools/call", params: { name: "epa_praxis_checkliste", arguments: { done: ["tech1", "tech2"], language: "en" } } });
+w({ jsonrpc: "2.0", id: 35, method: "tools/call", params: { name: "irs_iris_1099_prep", arguments: { other_information_returns: 8, payees: [{ label: "A", nec_box1a_usd: 4800 }, { label: "B Inc", is_corporation: true, misc_box6_medical_usd: 3000 }] } } });
 
 setTimeout(() => {
   p.kill();
   const byId = Object.fromEntries(got.map((g) => [g.id, g.result]));
   const checks = [
-    got.length === 28,
+    got.length === 32,
     byId[2]?.tools?.every((t) => t.annotations?.readOnlyHint === true && t.annotations?.destructiveHint === false),
     !byId[24]?.isError && byId[24]?.structuredContent?.language === "en",
-    byId[1]?.serverInfo?.version === "0.4.0",
-    byId[2]?.tools?.length === 17,
+    byId[1]?.serverInfo?.version === "0.5.0",
+    byId[2]?.tools?.length === 21,
     !byId[3]?.isError && byId[3]?.structuredContent?.language === "de",
     !byId[4]?.isError && byId[4]?.structuredContent?.language === "en",
     !byId[5]?.isError && byId[5]?.structuredContent?.missing_fields?.length === 0,
@@ -79,6 +83,10 @@ setTimeout(() => {
     byId[29]?.structuredContent?.score === 48 && byId[29]?.structuredContent?.top_fixes?.[0]?.rule === "R10",
     byId[30]?.structuredContent?.score === 100 && byId[30]?.structuredContent?.ready_to_publish === true,
     byId[31]?.structuredContent?.punktzahl === 1500,
+    byId[32]?.structuredContent?.status === "minijob" && byId[32]?.structuredContent?.limit_month_eur === 633 && byId[32]?.structuredContent?.meets_minimum_wage === true,
+    byId[33]?.structuredContent?.systems?.[0]?.deadlines?.[0] === "Report purchase by 2026-12-28." && byId[33]?.structuredContent?.systems?.[0]?.issues?.length === 1,
+    byId[34]?.structuredContent?.done === 2 && byId[34]?.structuredContent?.open?.length === 10,
+    byId[35]?.structuredContent?.e_file_required === true && byId[35]?.structuredContent?.forms_1099_misc === 1,
     byId[7]?.structuredContent?.form === "1099-NEC" && byId[7]?.structuredContent?.deadlines?.some((d) => /February 1, 2027|Feb/.test(d.due))
   ];
   const ok = checks.every(Boolean);

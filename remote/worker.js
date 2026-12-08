@@ -4,12 +4,12 @@
 // The only thing stored: per-day aggregate counts (tool name, transport, MCP client name) in D1, readable at GET /stats.
 import { TOOLS, findTool } from "../tools.js";
 
-const INFO = { name: "werkbank-mcp-remote", title: "Werkbank free tools (remote)", version: "0.4.0" };
+const INFO = { name: "werkbank-mcp-remote", title: "Werkbank free tools (remote)", version: "0.5.0" };
 const SITE = "https://werkbank-tools.github.io";
 const NPM = "@ksystemnotifications/werkbank-mcp";
 const REPO = "https://github.com/werkbank-tools/werkbank-mcp";
 const REGISTRY_NAME = "io.github.werkbank-tools/werkbank-mcp";
-const SUMMARY = TOOLS.length + " free stateless Werkbank tools for AI agents: German receipts (Eigenbeleg, Bewirtungsbeleg), E-Rechnung 2027, Kleinunternehmer (§ 19 UStG), GOÄ, Kfz cost estimates, LMIV allergen labels, US 1099-NEC and W-9, DE/EN email replies, agent handoff and approval gate. Nothing stored. Every result links to the free human web version.";
+const SUMMARY = TOOLS.length + " free stateless Werkbank tools for AI agents: German receipts (Eigenbeleg, Bewirtungsbeleg), E-Rechnung 2027, Kleinunternehmer (§ 19 UStG), GOÄ, Kfz cost estimates, LMIV allergen labels, US 1099-NEC and W-9, DE/EN email replies, agent handoff and approval gate, Minijob 2027, § 146a AO cash register notification, ePA practice checklist, IRS IRIS 1099 prep. Nothing stored. Every result links to the free human web version.";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
