@@ -40,15 +40,20 @@ w({ jsonrpc: "2.0", id: 23, method: "tools/call", params: { name: "nec_1099_batc
 // helm_reply is the new name; inboxchef_reply (ids 3, 4) stays as an alias.
 w({ jsonrpc: "2.0", id: 24, method: "tools/call", params: { name: "helm_reply", arguments: { intent: "confirm", language: "en", formality: "casual", recipient_name: "Sam", topic: "Friday call" } } });
 
+w({ jsonrpc: "2.0", id: 28, method: "tools/call", params: { name: "erechnung_2027_check", arguments: { prior_year_turnover_eur: "950.000", b2b: true } } });
+w({ jsonrpc: "2.0", id: 29, method: "tools/call", params: { name: "beacon_preflight", arguments: { text: "In today's fast-paced world, we are thrilled to unleash a game-changer! #ai #startup #growth #hustle #tech #innovation", platform: "x" } } });
+w({ jsonrpc: "2.0", id: 30, method: "tools/call", params: { name: "beacon_preflight", arguments: { text: "Kostenvoranschlag in 2 Minuten.\nFür freie Werkstätten: Vorlage wählen, PDF oder WhatsApp. Jetzt kostenlos testen, Link in Bio.\n#kfzwerkstatt #werkstatt #kostenvoranschlag", platform: "instagram", keyword: "kostenvoranschlag", alt: "Screenshot des kostenlosen Kfz-Kostenvoranschlag-Generators mit einer Beispielposition Bremsen vorne." } } });
+w({ jsonrpc: "2.0", id: 31, method: "tools/call", params: { name: "goae_faktor_rechner", arguments: { punktzahl: "1.500", faktor: "2,3" } } });
+
 setTimeout(() => {
   p.kill();
   const byId = Object.fromEntries(got.map((g) => [g.id, g.result]));
   const checks = [
-    got.length === 24,
+    got.length === 28,
     byId[2]?.tools?.every((t) => t.annotations?.readOnlyHint === true && t.annotations?.destructiveHint === false),
     !byId[24]?.isError && byId[24]?.structuredContent?.language === "en",
-    byId[1]?.serverInfo?.version === "0.3.2",
-    byId[2]?.tools?.length === 16,
+    byId[1]?.serverInfo?.version === "0.4.0",
+    byId[2]?.tools?.length === 17,
     !byId[3]?.isError && byId[3]?.structuredContent?.language === "de",
     !byId[4]?.isError && byId[4]?.structuredContent?.language === "en",
     !byId[5]?.isError && byId[5]?.structuredContent?.missing_fields?.length === 0,
@@ -70,6 +75,10 @@ setTimeout(() => {
     byId[21]?.structuredContent?.form === "1099-NEC" && byId[21]?.structuredContent?.verdict === "Likely yes",
     byId[22]?.structuredContent?.form === "none" && byId[22]?.structuredContent?.verdict === "Usually not",
     byId[23]?.structuredContent?.likely_need_1099_count === 2 && byId[23]?.structuredContent?.contractors?.[0]?.form === "1099-MISC (box 6)" && byId[23]?.structuredContent?.contractors?.[0]?.backup_withholding_24pct_usd === 1200,
+    byId[28]?.structuredContent?.send_deadline === "01.01.2027",
+    byId[29]?.structuredContent?.score === 48 && byId[29]?.structuredContent?.top_fixes?.[0]?.rule === "R10",
+    byId[30]?.structuredContent?.score === 100 && byId[30]?.structuredContent?.ready_to_publish === true,
+    byId[31]?.structuredContent?.punktzahl === 1500,
     byId[7]?.structuredContent?.form === "1099-NEC" && byId[7]?.structuredContent?.deadlines?.some((d) => /February 1, 2027|Feb/.test(d.due))
   ];
   const ok = checks.every(Boolean);
@@ -77,4 +86,4 @@ setTimeout(() => {
   console.log("tools:", byId[2]?.tools?.map((t) => t.name).join(", "));
   console.log(ok ? "PASS" : "FAIL");
   process.exit(ok ? 0 : 1);
-}, 1200);
+}, 1500);

@@ -2,7 +2,7 @@
 // Minimal MCP server over stdio (JSON-RPC 2.0, newline-delimited). Zero dependencies.
 import { TOOLS, findTool } from "../tools.js";
 import { createInterface } from "node:readline";
-const INFO = { name: "werkbank-mcp", title: "Werkbank free tools", version: "0.3.2" };
+const INFO = { name: "werkbank-mcp", title: "Werkbank free tools", version: "0.4.0" };
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 const rl = createInterface({ input: process.stdin });
 rl.on("line", (line) => {
@@ -12,7 +12,7 @@ rl.on("line", (line) => {
   if (id === undefined) return;
   try {
     if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: (params && params.protocolVersion) || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: INFO,
-      instructions: "16 free offline Werkbank tools for AI agents: DE/EN email replies, German Eigenbeleg & Bewirtungsbeleg (70/30), E-Rechnung 2027 & EN 16931 validator, § 19 UStG Kleinunternehmer (25k/100k), US 2026 1099-NEC single/batch screener & IRS 2027 penalties, PrepPilot food cost & LMIV labels, WerkstattOS Kfz-KVA, AbrechnungsLotse GOÄ checklist & factor calculator, and Werkbank Bot-Relay multi-agent handoff & approval gate." } });
+      instructions: "17 free offline Werkbank tools for AI agents: DE/EN email replies, German Eigenbeleg & Bewirtungsbeleg (70/30), E-Rechnung 2027 & EN 16931 validator, § 19 UStG Kleinunternehmer (25k/100k), US 2026 1099-NEC single/batch screener & IRS 2027 penalties, PrepPilot food cost & LMIV labels, WerkstattOS Kfz-KVA, AbrechnungsLotse GOÄ checklist & factor calculator, Beacon social-post preflight (18 checks), and Werkbank Bot-Relay multi-agent handoff & approval gate." } });
     if (method === "ping") return send({ jsonrpc: "2.0", id, result: {} });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run, ...t }) => t) } });
     if (method === "tools/call") {

@@ -2,14 +2,14 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.werkbank-tools/werkbank-mcp",
   "title": "Werkbank free tools",
-  "description": "16 free tools: E-Rechnung, Bewirtungsbeleg, Eigenbeleg, 1099 check, GOÄ, food cost, Kfz. Hosted or npx.",
-  "version": "0.3.2",
+  "description": "17 free tools: E-Rechnung, Beacon post check, Bewirtungsbeleg, Eigenbeleg, 1099 check, GOÄ, food cost, Kfz. Hosted or npx.",
+  "version": "0.4.0",
   "websiteUrl": "https://werkbank-tools.github.io/",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@ksystemnotifications/werkbank-mcp",
-      "version": "0.3.2",
+      "version": "0.4.0",
       "transport": {
         "type": "stdio"
       }

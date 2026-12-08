@@ -8,15 +8,15 @@ const link = (rel, extra = "") => BASE + rel + "?" + (extra ? extra + "&" : "") 
 const PAGE_IC_DE = "de/inboxchef/antwort-vorlagen-generator.html";
 const PAGE_IC_US = "us/inboxchef/email-reply-generator.html";
 const PAGE_EB = "de/belegbote/eigenbeleg-generator.html";
-const PAGE_ER = "de/belegbote/index.html";
-const PAGE_BW = "de/belegbote/index.html";
+const PAGE_ER = "de/belegbote/e-rechnung-2027-pflicht-checker.html";
+const PAGE_BW = "de/belegbote/bewirtungsbeleg-generator.html";
 const PAGE_W9 = "us/w9wrangler/1099-checker-and-w9-request.html";
 const PAGE_PP = "de/preppilot/allergen-etikett-food-cost-rechner.html";
 const PAGE_KVA = "de/werkstattos/kostenvoranschlag-generator.html";
-const PAGE_KU = "de/werkstattos/kostenvoranschlag-generator.html";
+const PAGE_KU = "de/werkstattos/kleinunternehmer-grenzen-rechner.html";
 const PAGE_AL = "de/abrechnungslotse/goae-kuerzung-checkliste.html";
-const PAGE_GF = "de/abrechnungslotse/goae-steigerungsfaktor-begruendung.html";
-const PAGE_BR = "links.html";
+const PAGE_GF = "de/abrechnungslotse/goae-faktor-rechner.html";
+const PAGE_BR = "us/bot-relay/handoff-and-gate-builder.html";
 
 const qDE = (t) => "„" + t + "“";
 const dfmtDE = (x) => { const p = String(x || "").split("-"); return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : ""; };
@@ -24,6 +24,7 @@ const numDE = (v) => {
   if (typeof v === "number") return isFinite(v) ? v : 0;
   let s = String(v || "").trim().replace(/[€\s]/g, "");
   if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ""); // German thousands dot: "950.000" = 950000
   const n = parseFloat(s);
   return isFinite(n) ? n : 0;
 };
@@ -819,7 +820,107 @@ export function botGateCheck(a = {}) {
   };
 }
 
-// ─── Exported MCP Tool Registry (16 tools) ───────────────────────────────────
+
+// ─── 17. Beacon preflight (v0.4.0): 18 local checks for a social post draft ──────────────
+// Same R1–R18 rules as the free web tool: https://werkbank-tools.github.io/suite.html#beacon
+const SLOP_WORDS = ['delve', 'game-changer', 'game changer', 'revolutionize', 'revolutionise', 'synergy', 'unlock the power', 'unlock your', 'in today\'s fast-paced', 'fast-paced world', 'leverage', 'elevate', 'unleash', 'tapestry', 'seamless', 'cutting-edge', 'next-level', 'supercharge', 'empower', 'harness the power', 'embark', 'navigate the', 'landscape', 'paradigm', 'thrilled to', 'excited to announce', 'in the realm of', 'testament to', 'look no further', 'dive into', 'deep dive', 'robust', 'holistic', 'transformative', 'bahnbrechend', 'revolutionär', 'nahtlos', 'ganzheitlich', 'in der heutigen schnelllebigen', 'tauchen sie ein', 'auf das nächste level', 'entfesseln'];
+const HYPE = ['best ever', 'the best', '#1', 'number one', 'guaranteed', '100%', 'never before', 'world-class', 'world class', 'unbeatable', 'der beste', 'die beste', 'garantiert', 'weltklasse', 'einzigartig'];
+const BAIT_X = ['link in bio', 'link in der bio', 'like and share', 'like & share', 'please rt', 'retweet', 'rt if', 'comment below', 'drop a comment', 'tag a friend', 'smash that', 'follow for more', 'kommentier', 'teilt das', 'teile das', 'markiere'];
+const CTA = ['try', 'open', 'read', 'get', 'start', 'see', 'check', 'grab', 'join', 'book', 'download', 'use', 'testen', 'ausprobieren', 'öffnen', 'lesen', 'starten', 'holen', 'sichern', 'anmelden', 'nutzen', 'probier', 'link'];
+const DE_HINT = /\b(und|der|die|das|nicht|mit|für|ist|sie|ihr|wir|auch|kostenlos|jetzt|eine?|zum|zur|bei|ohne)\b|[äöüß]/gi;
+const EN_HINT = /\b(the|and|with|for|is|you|your|we|our|free|now|without|this|that|to|of)\b/gi;
+const PLAT = {
+    x: { name: 'X', max: 280, tags: [0, 2] },
+    instagram: { name: 'Instagram', max: 2200, tags: [3, 5] },
+    linkedin: { name: 'LinkedIn', max: 3000, tags: [0, 3] },
+    facebook: { name: 'Facebook', max: 5000, tags: [0, 2] }
+  };
+function scoreDraftLocal(txt, o) {
+    o = o || {};
+    var p = PLAT[o.platform] || PLAT.x, pk = PLAT[o.platform] ? o.platform : 'x';
+    var t = String(txt || '').trim(), low = t.toLowerCase();
+    var lines = t.split(/\n+/).filter(function (l) { return l.trim(); });
+    var urls = t.match(/https?:\/\/[^\s)]+/g) || [];
+    var tags = t.match(/#[\wäöüÄÖÜß]+/g) || [];
+    var emoji = t.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || [];
+    var words = t.split(/\s+/).filter(Boolean);
+    var sentences = t.split(/[.!?]+\s/).filter(function (s) { return s.trim(); });
+    var alt = String(o.alt || '').trim(), kw = String(o.keyword || '').trim().toLowerCase();
+    var deN = (t.match(DE_HINT) || []).length, enN = (t.match(EN_HINT) || []).length;
+    var lang = o.lang && o.lang !== 'auto' ? o.lang : (deN > enN ? 'de' : 'en');
+    var R = [];
+    function rule(id, name, pts, ok, fix, na) { R.push({ id: id, name: name, pts: pts, ok: !!ok, na: !!na, fix: fix }); }
+    rule('R1', 'Length fits ' + p.name, 10, t.length >= 40 && t.length <= p.max, t.length < 40 ? 'Too short (' + t.length + ' chars). Add one concrete proof point.' : 'Too long for ' + p.name + ' (' + t.length + '/' + p.max + ' chars). Cut it down.');
+    var hook = ((lines[0] || '').split(/(?<=[.!?])\s/)[0] || '');
+    rule('R2', 'Hook: first line is short and specific', 8, hook.length > 0 && hook.length <= 120 && !/^(in today|hey everyone|hi all|we are (so )?(thrilled|excited)|i'?m (so )?(thrilled|excited)|big news|exciting news)/i.test(hook), 'Open with one short, concrete line (under 120 chars), not a generic opener.');
+    var hasLink = urls.length > 0 || /link in (bio|der bio)/i.test(t);
+    rule('R3', 'Points to a tool or page', 8, hasLink, pk === 'instagram' ? 'Add "Link in Bio" so people know where to go.' : 'Add the link to the tool or page.');
+    var linkOk = pk === 'instagram' ? !urls.length : true;
+    rule('R4', 'Link style fits ' + p.name, 5, linkOk, 'Instagram captions do not make links clickable. Say "Link in Bio" instead of pasting the URL.', !hasLink);
+    var utmBad = urls.filter(function (u) { var q = u.toLowerCase(); return !(/utm_source=/.test(q) && /utm_medium=/.test(q) && /utm_campaign=/.test(q)) || u !== u.toLowerCase(); });
+    rule('R5', 'Link has complete lowercase UTM tags', 4, !utmBad.length, 'Add utm_source, utm_medium and utm_campaign (lowercase) so you can see what the post brought in.', !urls.length);
+    var uniq = {}; tags.forEach(function (h) { uniq[h.toLowerCase()] = 1; });
+    var tagOk = tags.length >= p.tags[0] && tags.length <= p.tags[1] && Object.keys(uniq).length === tags.length;
+    rule('R6', 'Hashtags: ' + p.tags[0] + '–' + p.tags[1] + ' for ' + p.name, 8, tagOk, 'Use ' + p.tags[0] + '–' + p.tags[1] + ' hashtags on ' + p.name + ' (you have ' + tags.length + '), no repeats.');
+    var altOk = alt.length >= 60 && alt.length <= 250 && !/#/.test(alt);
+    rule('R7', 'Image alt text 60–250 chars, no hashtags', 5, altOk, alt ? 'Alt text should be a plain description of 60–250 characters (now ' + alt.length + '), without hashtags.' : 'Add alt text for the image (60–250 characters).', !o.hasImage && !alt);
+    var kwOk = kw ? (pk === 'instagram' ? lines.slice(0, 2).join(' ').toLowerCase().indexOf(kw) !== -1 : low.indexOf(kw) !== -1) : true;
+    rule('R8', 'Keyword ' + (pk === 'instagram' ? 'in the first 2 lines' : 'in the text'), 6, kwOk, 'Put "' + kw + '" ' + (pk === 'instagram' ? 'in the first two lines.' : 'in the post.'), !kw);
+    var bait = pk === 'x' ? BAIT_X.filter(function (w) { return low.indexOf(w) !== -1; }) : BAIT_X.slice(2).filter(function (w) { return low.indexOf(w) !== -1; });
+    rule('R9', 'No engagement bait', 6, !bait.length, 'Remove: ' + bait.join(', ') + '. Platforms push these posts down.');
+    var slop = SLOP_WORDS.filter(function (w) { return low.indexOf(w) !== -1; });
+    rule('R10', 'No AI slop words', 12, !slop.length, 'Replace with plain words: ' + slop.join(', ') + '.');
+    var quotes = t.match(/[„“"][^„“"]{3,}[“”"]/g) || [];
+    rule('R11', 'Quotes are real and checked', 3, !quotes.length || o.quotesChecked, 'You quote someone (' + quotes.length + 'x). Only post quotes you can source word for word.', !quotes.length);
+    rule('R12', 'Concrete proof: a number, price or time', 7, /\d/.test(t), 'Add a number: a price, a time saved, a count, a date.');
+    var hype = HYPE.filter(function (w) { return low.indexOf(w) !== -1; });
+    rule('R13', 'No hype or unprovable claims', 5, !hype.length, 'Drop claims you cannot prove: ' + hype.join(', ') + '.');
+    var avg = sentences.length ? words.length / sentences.length : words.length;
+    var wall = lines.some(function (l) { return l.length > 300; });
+    rule('R14', 'Easy to read: short sentences, no wall of text', 4, avg <= 25 && !wall, wall ? 'Break the long paragraph into short lines.' : 'Sentences average ' + Math.round(avg) + ' words. Aim for 25 or fewer.');
+    var emoMax = pk === 'instagram' ? 5 : 3;
+    rule('R15', 'Emoji: ' + emoMax + ' or fewer', 3, emoji.length <= emoMax, 'Use at most ' + emoMax + ' emoji (you have ' + emoji.length + ').');
+    var mixed = deN >= 3 && enN >= 3 && Math.min(deN, enN) / Math.max(deN, enN) > 0.45;
+    var langOk = o.lang && o.lang !== 'auto' ? (o.lang === 'de' ? deN >= enN : enN >= deN) && !mixed : !mixed;
+    rule('R16', 'One language per post', 3, langOk, 'Mixed German and English. Post one language per version (the AI rewrite makes both).');
+    var caps = (t.match(/\b[A-ZÄÖÜ]{4,}\b/g) || []).filter(function (w) { return ['HTML', 'UTM', 'GOÄ', 'USA', 'NASA', 'JSON', 'HTTP', 'HTTPS', 'MWST', 'USTG', 'ESTG', 'BFSG'].indexOf(w) === -1; });
+    rule('R17', 'No shouting: caps and !!!', 3, caps.length <= 1 && !/!{2,}|\?{2,}/.test(t), 'Calm the caps (' + caps.join(', ') + ') and the repeated !!! or ???.');
+    var hasCta = CTA.some(function (w) { return new RegExp('\\b' + w, 'i').test(t); });
+    rule('R18', 'One clear next step (call to action)', 5, hasCta, 'End with one clear step, e.g. "Try it free:" or "Jetzt kostenlos testen".');
+    var lost = 0, max = 0;
+    R.forEach(function (r) { if (r.na) return; max += r.pts; if (!r.ok) lost += r.pts; });
+    var score = max ? Math.round(100 * (max - lost) / max) : 0;
+    var fails = R.filter(function (r) { return !r.na && !r.ok; }).sort(function (a, b) { return b.pts - a.pts; });
+    var notes = fails.map(function (r) { return '✗ ' + r.id + ' ' + r.name + ': ' + r.fix; });
+    R.forEach(function (r) { if (r.na) notes.push('– ' + r.id + ' ' + r.name + ': not applicable'); else if (r.ok) notes.push('✓ ' + r.id + ' ' + r.name); });
+    var nApp = R.filter(function (r) { return !r.na; }).length;
+    if (!fails.length) notes.unshift('All ' + nApp + ' checks that apply passed (of 18). Ready to publish.');
+    return { score: Math.max(0, Math.min(100, score)), notes: notes, rules: R, fails: fails, top3: fails.slice(0, 3), lang: lang, platform: pk };
+  }
+
+const BEACON_LINK = "https://werkbank-tools.github.io/suite.html?utm_source=mcp&utm_medium=agent&utm_campaign=handlanger#beacon";
+export function beaconPreflight(a = {}) {
+  const text = String(a.text || "").trim();
+  if (!text) throw new Error("text is required");
+  const platform = ["x", "instagram", "linkedin", "facebook"].includes(String(a.platform || "x").toLowerCase()) ? String(a.platform || "x").toLowerCase() : "x";
+  const alt = String(a.alt || "");
+  const r = scoreDraftLocal(text, { platform, lang: a.language === "de" || a.language === "en" ? a.language : "auto", keyword: a.keyword, alt, hasImage: Boolean(a.has_image || alt), quotesChecked: Boolean(a.quotes_checked) });
+  const applicable = r.rules.filter((x) => !x.na);
+  return {
+    score: r.score,
+    platform: r.platform,
+    detected_language: r.lang,
+    checks_applicable: applicable.length,
+    checks_passed: applicable.filter((x) => x.ok).length,
+    ready_to_publish: r.fails.length === 0,
+    top_fixes: r.top3.map((x) => ({ rule: x.id, name: x.name, points: x.pts, fix: x.fix })),
+    rules: r.rules.map((x) => ({ rule: x.id, name: x.name, status: x.na ? "not_applicable" : x.ok ? "pass" : "fail", points: x.pts, fix: x.ok || x.na ? undefined : x.fix })),
+    note: "Rule-based writing check, not a guarantee of reach. Runs locally; nothing is stored or sent.",
+    human_tool: BEACON_LINK
+  };
+}
+
+// ─── Exported MCP Tool Registry (17 tools) ───────────────────────────────────
 export const TOOLS = [
   {
     name: "helm_reply",
@@ -932,6 +1033,13 @@ export const TOOLS = [
     description: "Deterministic safety gate for autonomous or multi-bot workflows. Evaluates a proposed action (publish, send_email, post_social, git_push, spend_money, delete_data, read_only) and returns ALLOW, HOLD_FOR_HUMAN, or BLOCK with explicit reasons.",
     inputSchema: { type: "object", properties: { action_type: { type: "string", enum: ["read_only", "publish", "send_email", "post_social", "git_push", "spend_money", "delete_data"] }, action_summary: { type: "string" }, reversible: { type: "boolean", default: true }, touches_external_users: { type: "boolean", default: false }, has_human_approval: { type: "boolean", default: false }, contains_pii: { type: "boolean", default: false } }, required: ["action_type"] },
     run: botGateCheck
+  },
+  {
+    name: "beacon_preflight",
+    title: "Beacon: social post preflight (18 checks, score 0-100)",
+    description: "Score a draft social post (X, Instagram, LinkedIn, Facebook; English or German) 0-100 with 18 deterministic checks R1-R18: length, hook, link and UTM, hashtags, alt text, keyword, engagement bait, AI-slop words, quotes, proof number, hype claims, readability, emoji, one language, shouting, call to action. Returns the biggest fixes first. Free, offline, nothing stored.",
+    inputSchema: { type: "object", properties: { text: { type: "string", description: "The draft post text" }, platform: { type: "string", enum: ["x", "instagram", "linkedin", "facebook"], default: "x" }, language: { type: "string", enum: ["auto", "en", "de"], default: "auto" }, keyword: { type: "string", description: "Optional keyword that should appear (first 2 lines on Instagram)" }, alt: { type: "string", description: "Optional image alt text (60-250 chars)" }, has_image: { type: "boolean" }, quotes_checked: { type: "boolean", description: "Set true if any quoted words were verified word for word" } }, required: ["text"] },
+    run: beaconPreflight
   }
 ];
 
