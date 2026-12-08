@@ -56,7 +56,7 @@ setTimeout(() => {
     got.length === 32,
     byId[2]?.tools?.every((t) => t.annotations?.readOnlyHint === true && t.annotations?.destructiveHint === false),
     !byId[24]?.isError && byId[24]?.structuredContent?.language === "en",
-    byId[1]?.serverInfo?.version === "0.5.0",
+    byId[1]?.serverInfo?.version === "0.5.1",
     byId[2]?.tools?.length === 21,
     !byId[3]?.isError && byId[3]?.structuredContent?.language === "de",
     !byId[4]?.isError && byId[4]?.structuredContent?.language === "en",

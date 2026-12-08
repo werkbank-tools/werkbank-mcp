@@ -1,4 +1,4 @@
-// Werkbank Free Tools MCP (v0.5.0) — 21 offline, stateless tools for AI agents.
+// Werkbank Free Tools MCP (v0.5.1) — 21 offline, stateless tools for AI agents.
 // Pure functions: no network calls, no accounts, nothing stored.
 
 const BASE = "https://werkbank-tools.github.io/startup-test-pages/";
@@ -185,6 +185,12 @@ export function missingReceiptsChecklist() {
   };
 }
 
+const ER_SOURCES = [
+  "§ 14 UStG: https://www.gesetze-im-internet.de/ustg_1980/__14.html",
+  "§ 27 Abs. 38 UStG (Übergangsregelungen, Gesetz nennt 31.12.2026): https://www.gesetze-im-internet.de/ustg_1980/__27.html",
+  "BMF: Fragen und Antworten zur E-Rechnung (u. a. 30.06.2027): https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html",
+  "DStV: E-Rechnung, Mehr Klarheit durch das BMF (BMF-Schreiben vom 03.12.2026): https://www.dstv.de/artikel-pool/tb-001-27-hs-e-rechnung-bmf-schafft-klarheit"
+];
 const ER_NOTE = "Hinweis: Allgemeine Information zur E-Rechnungspflicht in Deutschland (EN 16931 / XRechnung 3.0 / ZUGFeRD 2.x), keine Steuer- oder Rechtsberatung. Prüfen Sie Sonderfälle (z. B. Kleinbetragsrechnungen bis 250 €, steuerfreie Umsätze, Kleinunternehmer) mit Ihrer Steuerberatung.";
 
 export function erechnung2027Check(a = {}) {
@@ -195,7 +201,7 @@ export function erechnung2027Check(a = {}) {
   const publicSector = Boolean(a.public_sector_buyer);
 
   const receiveMandatory = b2b;
-  let sendStatus, sendDeadline, reason;
+  let sendStatus, sendDeadline, reason, transitional = "";
   if (!b2b) {
     sendStatus = "Keine E-Rechnungspflicht (B2C)";
     sendDeadline = "Nicht betroffen";
@@ -213,13 +219,15 @@ export function erechnung2027Check(a = {}) {
     sendDeadline = "Ausnahme nach § 33 UStDV";
     reason = "Kleinbetragsrechnungen bis 250 € brutto dürfen weiterhin als sonstige Rechnung (z. B. PDF oder Papier) ausgestellt werden.";
   } else if (turnover > 800000) {
-    sendStatus = "Pflicht ab 01.01.2027";
+    sendStatus = "E-Rechnungspflicht für Umsätze ab 01.01.2027";
     sendDeadline = "01.01.2027";
-    reason = "Bei mehr als 800.000 € Vorjahresumsatz endet die Übergangsfrist am 31.12.2026: Ab 01.01.2027 müssen B2B-Rechnungen im EN-16931-Format (XRechnung oder ZUGFeRD) gesendet werden.";
+    transitional = "Für Umsätze aus 2025 und 2026: sonstige Rechnung (Papier immer, PDF mit Zustimmung des Empfängers) noch bis 30.06.2027, laut BMF. Das Gesetz (§ 27 Abs. 38 UStG) nennt 31.12.2026. Maßgeblich ist, wann die Leistung ausgeführt wurde, nicht, wann die Rechnung geschrieben wird.";
+    reason = "Für Umsätze ab 01.01.2027 müssen B2B-Rechnungen im EN-16931-Format (XRechnung oder ZUGFeRD) gesendet werden, weil der Vorjahresumsatz über 800.000 € liegt. Für Umsätze aus 2025 und 2026 gilt eine Sonderregel: Laut BMF darf dafür noch bis 30.06.2027 eine sonstige Rechnung (Papier immer, PDF mit Zustimmung des Empfängers) ausgestellt und übermittelt werden. Maßgeblich ist, wann die Leistung ausgeführt wurde, nicht, wann die Rechnung geschrieben wird. Das Gesetz selbst nennt für diese Rechnungen den 31.12.2026.";
   } else {
     sendStatus = "Empfang jetzt pflichtig · Versand spätestens ab 01.01.2028";
     sendDeadline = "01.01.2028";
-    reason = "Empfang ist seit 01.01.2025 Pflicht. Bei <= 800.000 € Vorjahresumsatz gilt die Übergangsfrist für den Versand bis 31.12.2027 (ab 01.01.2028 Pflicht für alle inländischen B2B-Unternehmen).";
+    transitional = "Umsätze aus 2027: Papier oder (mit Zustimmung des Empfängers) PDF noch bis 31.12.2027. Umsätze aus 2025 und 2026: sonstige Rechnung noch bis 30.06.2027, laut BMF.";
+    reason = "Empfang ist seit 01.01.2025 Pflicht. Bei höchstens 800.000 € Vorjahresumsatz dürfen für Umsätze aus 2027 noch bis 31.12.2027 Papier oder (mit Zustimmung des Empfängers) ein PDF geschickt werden; ab 01.01.2028 ist die E-Rechnung für alle inländischen B2B-Unternehmen Pflicht. Für Umsätze aus 2025 und 2026 gilt das ohnehin: Laut BMF darf dafür noch bis 30.06.2027 eine sonstige Rechnung ausgestellt und übermittelt werden.";
   }
 
   // Optional EN 16931 mandatory Business Term field check
@@ -246,6 +254,8 @@ export function erechnung2027Check(a = {}) {
     send_status: sendStatus,
     send_deadline: sendDeadline,
     reason,
+    transitional_rules: transitional,
+    sources: ER_SOURCES,
     recommended_formats: ["ZUGFeRD 2.x (EN 16931 — PDF + eingebettetes XML, ideal für B2B)", "XRechnung 3.0 (reines XML, Pflicht für öffentliche Auftraggeber)"],
     en16931_field_check: fieldCheck,
     note: ER_NOTE,
@@ -948,7 +958,7 @@ const pick = (lang, en, de) => (lang === "de" ? de : en);
 
 // Minijob: MiLoV5 § 1 (13.90 / 14.60 EUR), § 8 (1a) SGB IV (minimum wage × 130 ÷ 3, rounded up), § 8 (1b), § 20 (2) SGB IV.
 const MJ_YEARS = { 2026: { mw: 13.9, lim: 603 }, 2027: { mw: 14.6, lim: 633 } };
-const MJ_SOURCES = ["MiLoV5 § 1: https://www.gesetze-im-internet.de/milov5/BJNR10C0A0025.html", "§ 8 SGB IV: https://www.gesetze-im-internet.de/sgb_4/__8.html", "§ 20 SGB IV: https://www.gesetze-im-internet.de/sgb_4/__20.html", "Minijob-Zentrale: https://magazin.minijob-zentrale.de/minijob-grenze-2027/"];
+const MJ_SOURCES = ["MiLoV5 § 1: https://www.gesetze-im-internet.de/milov5/BJNR10C0A0025.html", "§ 8 SGB IV: https://www.gesetze-im-internet.de/sgb_4/__8.html", "§ 20 SGB IV: https://www.gesetze-im-internet.de/sgb_4/__20.html", "Minijob-Zentrale: https://magazin.minijob-zentrale.de/minijob-grenze-2027/", "Minijob-Zentrale, 25.11.2026 (Pauschalbeitrag KV 17,5 % ab 01.01.2027): https://magazin.minijob-zentrale.de/minijob-pauschalbeitrag-zur-krankenversicherung-2027/"];
 export function minijobMindestlohnCheck(a = {}) {
   const lang = a.language === "en" ? "en" : "de";
   const year = String(a.year || "2027") === "2026" ? 2026 : 2027;
@@ -972,6 +982,17 @@ export function minijobMindestlohnCheck(a = {}) {
       `${year}: minimum wage ${y.mw.toFixed(2)} EUR/h (${w >= y.mw ? "met" : "NOT met"}); pay ${pay.toFixed(2)} EUR/month vs. limit ${y.lim} EUR; status: ${statusLabel}.`,
       `${year}: Mindestlohn ${eurDE(y.mw)}/Std. (${w >= y.mw ? "erreicht" : "NICHT erreicht"}); Verdienst ${eurDE(pay)}/Monat bei Grenze ${eurDE(y.lim)}; Einordnung: ${statusLabel}.`),
     exception_rule: pick(lang, "Unforeseeable overrun allowed in up to 2 calendar months within 12 months, up to 2 × the limit (§ 8 (1b) SGB IV).", "Unvorhersehbares Überschreiten in bis zu 2 Kalendermonaten innerhalb von 12 Monaten bis zum Doppelten der Grenze zulässig (§ 8 Abs. 1b SGB IV)."),
+    employer_contributions: year === 2027 ? {
+      commercial_minijob_kv_flat_rate_percent: 17.5,
+      commercial_minijob_kv_flat_rate_until_2026_percent: 13,
+      household_minijob_kv_flat_rate_percent: 5,
+      effective: "2027-01-01",
+      other_contribution_changes: "pending",
+      as_of: "2026-12-08",
+      text: pick(lang,
+        "The employer's flat-rate health insurance contribution (Pauschalbeitrag KV) for commercial Minijobs rises from 13% to 17.5% on 2027-01-01; for private households it stays at 5%. Further changes to contributions are still in the legislative process (pending, as of 2026-12-08). Source: Minijob-Zentrale.",
+        "Der Pauschalbeitrag zur Krankenversicherung für gewerbliche Minijobs steigt zum 01.01.2027 von 13 % auf 17,5 %; im Privathaushalt bleibt er bei 5 %. Weitere Änderungen bei den Abgaben sind noch im Gesetzgebungsverfahren (offen, Stand 08.12.2026). Quelle: Minijob-Zentrale.")
+    } : null,
     sources: MJ_SOURCES,
     note: pick(lang, "General information, not legal advice. Exceptions to the minimum wage: § 22 MiLoG.", "Allgemeine Information, keine Rechtsberatung. Ausnahmen vom Mindestlohn: § 22 MiLoG."),
     human_tool: link(PAGE_MJ, "lang=" + lang)

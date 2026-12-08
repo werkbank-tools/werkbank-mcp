@@ -4,7 +4,7 @@
 // The only thing stored: per-day aggregate counts (tool name, transport, MCP client name) in D1, readable at GET /stats.
 import { TOOLS, findTool } from "../tools.js";
 
-const INFO = { name: "werkbank-mcp-remote", title: "Werkbank free tools (remote)", version: "0.5.0" };
+const INFO = { name: "werkbank-mcp-remote", title: "Werkbank free tools (remote)", version: "0.5.1" };
 const SITE = "https://werkbank-tools.github.io";
 const NPM = "@ksystemnotifications/werkbank-mcp";
 const REPO = "https://github.com/werkbank-tools/werkbank-mcp";

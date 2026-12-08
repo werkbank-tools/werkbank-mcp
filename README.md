@@ -127,6 +127,7 @@ License: MIT. Made by Werkbank, a startup studio.
 
 ## Changelog
 
+- **0.5.1**: `erechnung_2027_check` now shows the BMF extension (sonstige Rechnung for supplies from 2025/2026 until 2027-06-30; the law, § 27 Abs. 38 UStG, names 2026-12-31) and adds `transitional_rules` and `sources`; `minijob_mindestlohn_check` adds `employer_contributions` (commercial Minijob KV flat rate 13 % → 17.5 % on 2027-01-01, households 5 %, other 2027 changes pending as of 2026-12-08). Tool names and inputs unchanged.
 - **0.5.0**: four new tools with official sources: `minijob_mindestlohn_check`, `kassen_146a_meldung`, `epa_praxis_checkliste`, `irs_iris_1099_prep`. Each has a free EN/DE web version. Fixes: `goae_faktor_rechner` (no fee agreement for sections A, E, M, O per § 2 Abs. 3 GOÄ; German decimal commas), `bewirtungsbeleg_build` (7 % food since 2026-01-01, note and default flag), `helm_reply` link, Minijob German label, `irs_iris_1099_prep` reasons below the threshold.
 - **0.4.0**: new tool `beacon_preflight` (18 checks); German thousands dots in numbers ("950.000" = 950000); web links point to the new calculators (E-Rechnung, Bewirtungsbeleg, Kleinunternehmer, GOÄ factor, Bot-Relay).
 - **0.3.2**: `helm_reply` (alias `inboxchef_reply`), tool annotations, hosted remote.
