@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Minimal MCP server over stdio (JSON-RPC 2.0, newline-delimited). Zero dependencies.
-import { TOOLS } from "../tools.js";
+import { TOOLS, findTool } from "../tools.js";
 import { createInterface } from "node:readline";
-const INFO = { name: "werkbank-mcp", title: "Werkbank free tools", version: "0.3.1" };
+const INFO = { name: "werkbank-mcp", title: "Werkbank free tools", version: "0.3.2" };
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 const rl = createInterface({ input: process.stdin });
 rl.on("line", (line) => {
@@ -16,7 +16,7 @@ rl.on("line", (line) => {
     if (method === "ping") return send({ jsonrpc: "2.0", id, result: {} });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run, ...t }) => t) } });
     if (method === "tools/call") {
-      const t = TOOLS.find((x) => x.name === (params && params.name));
+      const t = findTool(params && params.name);
       if (!t) return send({ jsonrpc: "2.0", id, error: { code: -32602, message: "Unknown tool" } });
       try { const r = t.run((params && params.arguments) || {}); return send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(r, null, 2) }], structuredContent: r, isError: false } }); }
       catch (e) { return send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: String(e.message || e) }], isError: true } }); }

@@ -37,12 +37,17 @@ w({ jsonrpc: "2.0", id: 21, method: "tools/call", params: { name: "nec_1099_chec
 w({ jsonrpc: "2.0", id: 22, method: "tools/call", params: { name: "nec_1099_check", arguments: { amount_usd: 3000, payment_method: "direct", payee_type: "corp", paid_for: "svc", in_course_of_business: true } } });
 w({ jsonrpc: "2.0", id: 23, method: "tools/call", params: { name: "nec_1099_batch_check", arguments: { contractors: [{ label: "Dr. Clinic Inc", amount_usd: 5000, payment_method: "direct", payee_type: "corp", paid_for: "med", missing_w9: true }, { label: "Law LLP", amount_usd: 2500, payment_method: "direct", payee_type: "corp", paid_for: "legal" }] } } });
 
+// helm_reply is the new name; inboxchef_reply (ids 3, 4) stays as an alias.
+w({ jsonrpc: "2.0", id: 24, method: "tools/call", params: { name: "helm_reply", arguments: { intent: "confirm", language: "en", formality: "casual", recipient_name: "Sam", topic: "Friday call" } } });
+
 setTimeout(() => {
   p.kill();
   const byId = Object.fromEntries(got.map((g) => [g.id, g.result]));
   const checks = [
-    got.length === 23,
-    byId[1]?.serverInfo?.version === "0.3.1",
+    got.length === 24,
+    byId[2]?.tools?.every((t) => t.annotations?.readOnlyHint === true && t.annotations?.destructiveHint === false),
+    !byId[24]?.isError && byId[24]?.structuredContent?.language === "en",
+    byId[1]?.serverInfo?.version === "0.3.2",
     byId[2]?.tools?.length === 16,
     !byId[3]?.isError && byId[3]?.structuredContent?.language === "de",
     !byId[4]?.isError && byId[4]?.structuredContent?.language === "en",

@@ -822,7 +822,7 @@ export function botGateCheck(a = {}) {
 // ─── Exported MCP Tool Registry (16 tools) ───────────────────────────────────
 export const TOOLS = [
   {
-    name: "inboxchef_reply",
+    name: "helm_reply",
     title: "Helm: Business email reply template (DE & EN)",
     description: "Write a short, polite German or English business email reply (cancel, reschedule, politely decline, follow up, confirm; Sie/du or formal/casual). Free, deterministic, nothing stored.",
     inputSchema: { type: "object", properties: { intent: { type: "string", enum: Object.keys(SC_DE) }, language: { type: "string", enum: ["de", "en"], default: "de" }, formality: { type: "string", enum: ["sie", "du", "formal", "casual"], default: "sie" }, recipient_name: { type: "string" }, sender_name: { type: "string" }, topic: { type: "string" }, alternative: { type: "string" }, reason: { type: "string" } }, required: ["intent"] },
@@ -846,7 +846,7 @@ export const TOOLS = [
     name: "erechnung_2027_check",
     title: "BelegBote: German E-Rechnung 2027 mandate & EN 16931 validator",
     description: "Check whether a German B2B business must send or receive e-invoices (XRechnung 3.0 / ZUGFeRD 2.x, EN 16931) under the Jan 1, 2027 (>800k EUR) and Jan 1, 2028 mandates, and optionally validate mandatory EN 16931 Business Terms (BT-1..BT-44).",
-    inputSchema: { type: "object", properties: { prior_year_turnover_eur: { type: ["number", "string"], description: "Prior-year turnover in EUR" }, b2b: { type: "boolean", default: true }, kleinunternehmer_19: { type: "boolean", default: false }, invoice_amount_gross_eur: { type: ["number", "string"] }, public_sector_buyer: { type: "boolean", default: false }, invoice_fields: { type: "object", properties: { invoice_number: { type: "string" }, issue_date: { type: "string" }, type_code: { type: "string" }, currency: { type: "string" }, seller_name: { type: "string" }, seller_tax_id: { type: "string" }, seller_email: { type: "string" }, buyer_name: { type: "string" }, buyer_reference: { type: "string" } } } } },
+    inputSchema: { type: "object", properties: { prior_year_turnover_eur: { type: ["number", "string"], description: "Prior-year turnover in EUR" }, b2b: { type: "boolean", default: true }, kleinunternehmer_19: { type: "boolean", default: false }, invoice_amount_gross_eur: { type: ["number", "string"] }, public_sector_buyer: { type: "boolean", default: false }, invoice_fields: { type: "object", properties: { invoice_number: { type: "string" }, issue_date: { type: "string" }, type_code: { type: "string" }, currency: { type: "string" }, seller_name: { type: "string" }, seller_tax_id: { type: "string" }, seller_email: { type: "string" }, buyer_name: { type: "string" }, buyer_reference: { type: "string" } } } }, required: ["prior_year_turnover_eur"] },
     run: erechnung2027Check
   },
   {
@@ -934,3 +934,15 @@ export const TOOLS = [
     run: botGateCheck
   }
 ];
+
+// ─── Annotations and aliases (v0.3.2) ─────────────────────────────────────────
+// Every tool is a pure, local calculation: no network, no storage, no side effects.
+for (const t of TOOLS) {
+  t.annotations = { title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+}
+// Old tool names keep working for clients that cached them (not listed in tools/list).
+export const TOOL_ALIASES = { inboxchef_reply: "helm_reply" };
+export function findTool(name) {
+  const n = TOOL_ALIASES[name] || name;
+  return TOOLS.find((x) => x.name === n);
+}

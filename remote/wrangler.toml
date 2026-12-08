@@ -1,0 +1,10 @@
+# Deploy: cd remote && npx wrangler deploy   (free Workers plan)
+name = "werkbank-mcp-remote"
+main = "worker.js"
+compatibility_date = "2026-12-06"
+
+# Aggregate per-day tool counts only (no inputs), table stats_daily (see schema.sql).
+[[d1_databases]]
+binding = "DB"
+database_name = "werkbank-data"
+database_id = "a31a3af5-78ee-4a2e-8930-13f15b786e0e"

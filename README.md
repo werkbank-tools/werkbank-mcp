@@ -1,20 +1,21 @@
 # werkbank-mcp
 
-Free Werkbank tools for AI agents, over the Model Context Protocol (stdio). Zero dependencies, no account, no network calls, nothing stored.
+Free Werkbank tools for AI agents, over the Model Context Protocol: hosted (streamable HTTP, no key) or local (stdio). Zero dependencies, no account, no network calls, nothing stored.
 
-Kostenlose Werkbank-Tools für KI-Agenten (MCP, stdio). Keine Abhängigkeiten, kein Konto, keine Netzwerkanfragen, nichts wird gespeichert.
+Kostenlose Werkbank-Tools für KI-Agenten (MCP, gehostet oder lokal per stdio). Keine Abhängigkeiten, kein Konto, keine Netzwerkanfragen, nichts wird gespeichert.
 
-- **npm package:** `@ksystemnotifications/werkbank-mcp` (v0.3.1)
+- **Hosted MCP server (no key, no account):** `https://werkbank-mcp-remote.ksystemnotifications.workers.dev/mcp` · [OpenAPI](https://werkbank-mcp-remote.ksystemnotifications.workers.dev/openapi.json) · [server card](https://werkbank-mcp-remote.ksystemnotifications.workers.dev/.well-known/mcp.json) · [usage counts](https://werkbank-mcp-remote.ksystemnotifications.workers.dev/stats)
+- **npm package:** `@ksystemnotifications/werkbank-mcp`
 - **Official MCP registry:** `io.github.werkbank-tools/werkbank-mcp`
 - **All web tools:** https://werkbank-tools.github.io/startup-test-pages/links.html
 
-## Tools (16 offline tools for AI agents & small businesses)
+## Tools (16 tools for AI agents and businesses)
 
 | Tool | What it does | Web version for people |
 |---|---|---|
 | `bot_handoff_pack` | Structured, token-budgeted handoff packet between AI agents | [Werkbank](https://werkbank-tools.github.io/startup-test-pages/) |
 | `bot_gate_check` | Pre-action approval gate (PROCEED / ASK_HUMAN / BLOCK) for money, external posts, destructive actions | [Werkbank](https://werkbank-tools.github.io/startup-test-pages/) |
-| `inboxchef_reply` | Short German (`de`, Sie/du) or English (`en`, formal/casual) business email: cancel, reschedule, decline, follow up, confirm | [DE](https://werkbank-tools.github.io/startup-test-pages/de/inboxchef/antwort-vorlagen-generator.html) · [US](https://werkbank-tools.github.io/startup-test-pages/us/inboxchef/email-reply-generator.html) |
+| `helm_reply` (alias: `inboxchef_reply`) | Short German (`de`, Sie/du) or English (`en`, formal/casual) business email: cancel, reschedule, decline, follow up, confirm | [DE](https://werkbank-tools.github.io/startup-test-pages/de/inboxchef/antwort-vorlagen-generator.html) · [US](https://werkbank-tools.github.io/startup-test-pages/us/inboxchef/email-reply-generator.html) |
 | `eigenbeleg_build` | German Eigenbeleg (substitute receipt) with all required fields, missing-field check, and printable text | [BelegBote](https://werkbank-tools.github.io/startup-test-pages/de/belegbote/eigenbeleg-generator.html) |
 | `missing_receipts_checklist` | Monthly bookkeeping checklist before sending documents to the Steuerbüro | [BelegBote](https://werkbank-tools.github.io/startup-test-pages/de/belegbote/eigenbeleg-generator.html) |
 | `erechnung_2027_check` | German B2B E-Rechnung obligation checker (EN 16931 / XRechnung / ZUGFeRD: 2025 receive, 2027 >€800k, 2028 all B2B) | [BelegBote](https://werkbank-tools.github.io/startup-test-pages/de/belegbote/eigenbeleg-generator.html) |
@@ -31,7 +32,17 @@ Kostenlose Werkbank-Tools für KI-Agenten (MCP, stdio). Keine Abhängigkeiten, k
 
 Every tool mirrors the deterministic logic of its free web page and returns a tagged link to the human tool. None of these tools provide tax, legal, or medical advice.
 
-## Setup (Claude Desktop / Cursor / MCP clients)
+## Setup: hosted (any MCP client with remote servers)
+
+```json
+{
+  "mcpServers": {
+    "werkbank": { "url": "https://werkbank-mcp-remote.ksystemnotifications.workers.dev/mcp" }
+  }
+}
+```
+
+## Setup: local (Claude Desktop / Cursor / MCP clients)
 
 ```json
 {
@@ -50,4 +61,10 @@ Every tool mirrors the deterministic logic of its free web page and returns a ta
 npm test
 ```
 
-License: MIT. Made by Werkbank, a small startup studio.
+## Hosted server source
+
+`remote/` is the Cloudflare Worker behind the hosted endpoint. It imports the same `tools.js`, so hosted and npm results are identical. It stores no inputs: only per-day aggregate counts (tool name, transport, MCP client name) in Cloudflare D1, public at `/stats`. Deploy with `cd remote && npx wrangler deploy`.
+
+Tool `inboxchef_reply` was renamed `helm_reply` in 0.3.2; the old name still works.
+
+License: MIT. Made by Werkbank, a startup studio.
