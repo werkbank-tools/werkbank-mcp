@@ -9,6 +9,51 @@ Kostenlose Werkbank-Tools für KI-Agenten (MCP, gehostet oder lokal per stdio). 
 - **Official MCP registry:** `io.github.werkbank-tools/werkbank-mcp`
 - **All web tools:** https://werkbank-tools.github.io/startup-test-pages/links.html
 
+## Quick install
+
+Hosted (no key, no account, nothing to install) is the fastest way. Use the local npx version if you prefer stdio or want it offline.
+
+### Claude Code / Claude Desktop
+
+```bash
+# hosted (streamable HTTP)
+claude mcp add --transport http werkbank https://werkbank-mcp-remote.ksystemnotifications.workers.dev/mcp
+
+# local (stdio via npx)
+claude mcp add werkbank -- npx -y @ksystemnotifications/werkbank-mcp
+```
+
+Claude Desktop: Settings → Connectors → Add custom connector → paste `https://werkbank-mcp-remote.ksystemnotifications.workers.dev/mcp`. Or add the local JSON from "Setup: local" below to `claude_desktop_config.json`.
+
+### Cursor
+
+[![Add to Cursor (hosted)](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=werkbank&config=eyJ1cmwiOiJodHRwczovL3dlcmtiYW5rLW1jcC1yZW1vdGUua3N5c3RlbW5vdGlmaWNhdGlvbnMud29ya2Vycy5kZXYvbWNwIn0%3D) &nbsp; [Add the local npx version to Cursor](https://cursor.com/en/install-mcp?name=werkbank&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBrc3lzdGVtbm90aWZpY2F0aW9ucy93ZXJrYmFuay1tY3AiXX0%3D)
+
+Or add to `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project):
+
+```json
+{ "mcpServers": { "werkbank": { "url": "https://werkbank-mcp-remote.ksystemnotifications.workers.dev/mcp" } } }
+```
+
+### VS Code (GitHub Copilot)
+
+[Install hosted in VS Code](https://insiders.vscode.dev/redirect/mcp/install?name=werkbank&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fwerkbank-mcp-remote.ksystemnotifications.workers.dev%2Fmcp%22%7D) · [Install local npx version in VS Code](https://insiders.vscode.dev/redirect/mcp/install?name=werkbank&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40ksystemnotifications%2Fwerkbank-mcp%22%5D%7D)
+
+```bash
+code --add-mcp '{"name":"werkbank","type":"http","url":"https://werkbank-mcp-remote.ksystemnotifications.workers.dev/mcp"}'
+```
+
+Or add to `.vscode/mcp.json`:
+
+```json
+{ "servers": { "werkbank": { "type": "http", "url": "https://werkbank-mcp-remote.ksystemnotifications.workers.dev/mcp" } } }
+```
+
+### Any other MCP client
+
+- Remote (streamable HTTP): `https://werkbank-mcp-remote.ksystemnotifications.workers.dev/mcp`
+- Local (stdio): `npx -y @ksystemnotifications/werkbank-mcp` (Node 18+)
+
 ## Tools (21 tools for AI agents and businesses)
 
 | Tool | What it does | Web version for people |
@@ -59,6 +104,12 @@ Every tool mirrors the deterministic logic of its free web page and returns a ta
   }
 }
 ```
+
+## Try it on Glama
+
+<a href="https://glama.ai/mcp/servers/werkbank-tools/werkbank-mcp"><img width="380" height="200" src="https://glama.ai/mcp/servers/werkbank-tools/werkbank-mcp/badge" alt="Werkbank MCP server on Glama" /></a>
+
+Browse the tools and their quality score on [Glama](https://glama.ai/mcp/servers/werkbank-tools/werkbank-mcp), or test the hosted endpoint in your browser with the [MCP Inspector](https://glama.ai/mcp/inspector). Connector listing: [glama.ai/mcp/connectors/io.github.werkbank-tools/werkbank-mcp](https://glama.ai/mcp/connectors/io.github.werkbank-tools/werkbank-mcp).
 
 ## Local test
 
