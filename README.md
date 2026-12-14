@@ -1,13 +1,14 @@
 # werkbank-mcp
 
-Free Werkbank tools for AI agents, over the Model Context Protocol: hosted (streamable HTTP, no key) or local (stdio). Zero dependencies, no account, no network calls, nothing stored.
+Free Werkbank tools for AI agents, over the Model Context Protocol: hosted (streamable HTTP, no key) or local (stdio). 66 tools. Zero dependencies, no account, nothing stored. The 21 core tools run offline; the 45 Twin-Door tools call the free hosted runtime.
 
-Kostenlose Werkbank-Tools für KI-Agenten (MCP, gehostet oder lokal per stdio). Keine Abhängigkeiten, kein Konto, keine Netzwerkanfragen, nichts wird gespeichert.
+Kostenlose Werkbank-Tools für KI-Agenten (MCP, gehostet oder lokal per stdio). 66 Tools. Keine Abhängigkeiten, kein Konto, nichts wird gespeichert. Die 21 Kern-Tools laufen offline; die 45 Twin-Door-Tools nutzen die kostenlose gehostete Laufzeit.
 
 - **Hosted MCP server (no key, no account):** `https://werkbank-mcp-remote.ksystemnotifications.workers.dev/mcp` · [OpenAPI](https://werkbank-mcp-remote.ksystemnotifications.workers.dev/openapi.json) · [server card](https://werkbank-mcp-remote.ksystemnotifications.workers.dev/.well-known/mcp.json) · [usage counts](https://werkbank-mcp-remote.ksystemnotifications.workers.dev/stats)
+- **Runtime source (45 Twin-Door tools):** https://github.com/werkbank-tools/werkbank-bots
 - **npm package:** `@ksystemnotifications/werkbank-mcp`
 - **Official MCP registry:** `io.github.werkbank-tools/werkbank-mcp`
-- **All web tools:** https://werkbank-tools.github.io/startup-test-pages/links.html
+- **All web tools:** https://werkbank-tools.github.io/agents.html (all 66 tools, EN/DE) and https://werkbank-tools.github.io/links/
 
 ## Quick install
 
