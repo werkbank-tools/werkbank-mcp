@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.werkbank-tools/werkbank-mcp",
   "title": "Werkbank free tools",
-  "description": "21 free tools: E-Rechnung, Minijob 2027, § 146a register, ePA, IRIS 1099, GOÄ. Hosted or npx.",
-  "version": "0.5.1",
+  "description": "66 free tools: E-Rechnung, Minijob, Verzugszins, GoBD, EU AI Act, CRA, 1099, W-9. Hosted or npx.",
+  "version": "0.6.0",
   "websiteUrl": "https://werkbank-tools.github.io/",
   "packages": [
     {

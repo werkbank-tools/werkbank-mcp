@@ -2,3 +2,4 @@ node_modules/
 *.tgz
 *.bak*
 .DS_Store
+remote/.wrangler/

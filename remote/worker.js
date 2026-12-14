@@ -2,14 +2,28 @@
 // MCP Streamable HTTP on POST /mcp and plain JSON REST on POST /api/<tool_name>.
 // Zero auth, stateless. Tool inputs and outputs are never stored or logged.
 // The only thing stored: per-day aggregate counts (tool name, transport, MCP client name) in D1, readable at GET /stats.
-import { TOOLS, findTool } from "../tools.js";
+import { TOOLS as LOCAL_TOOLS, findTool as findLocal } from "../tools.js";
+import { BOT_TOOLS, BOTS_URL } from "../bots.js";
 
-const INFO = { name: "werkbank-mcp-remote", title: "Werkbank free tools (remote)", version: "0.5.1" };
+// v0.6.0: 21 in-worker tools + 45 Twin-Door bots forwarded to the werkbank-bots runtime.
+const TOOLS = [...LOCAL_TOOLS, ...BOT_TOOLS.map((t) => ({ ...t, remote: true }))];
+const findTool = (name) => findLocal(name) || TOOLS.find((t) => t.name === name);
+const SITE_TOOL = (t) => "https://werkbank-tools.github.io/tools/" + t.slug + "/?utm_source=mcp&utm_medium=agent&utm_campaign=handlanger";
+async function runTool(t, args, env) {
+  if (!t.remote) return t.run(args);
+  const init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args || {}) };
+  const res = env && env.BOTS ? await env.BOTS.fetch(new Request("https://werkbank-bots/run/" + t.slug, init)) : await fetch(BOTS_URL + "/run/" + t.slug, init);
+  const out = await res.json();
+  if (out && typeof out === "object") out.web_version = SITE_TOOL(t);
+  return out;
+}
+
+const INFO = { name: "werkbank-mcp-remote", title: "Werkbank free tools (remote)", version: "0.6.0" };
 const SITE = "https://werkbank-tools.github.io";
 const NPM = "@ksystemnotifications/werkbank-mcp";
 const REPO = "https://github.com/werkbank-tools/werkbank-mcp";
 const REGISTRY_NAME = "io.github.werkbank-tools/werkbank-mcp";
-const SUMMARY = TOOLS.length + " free stateless Werkbank tools for AI agents: German receipts (Eigenbeleg, Bewirtungsbeleg), E-Rechnung 2027, Kleinunternehmer (§ 19 UStG), GOÄ, Kfz cost estimates, LMIV allergen labels, US 1099-NEC and W-9, DE/EN email replies, agent handoff and approval gate, Minijob 2027, § 146a AO cash register notification, ePA practice checklist, IRS IRIS 1099 prep. Nothing stored. Every result links to the free human web version.";
+const SUMMARY = TOOLS.length + " free stateless Werkbank tools for SI agents: German receipts (Eigenbeleg, Bewirtungsbeleg), E-Rechnung 2027, Kleinunternehmer (§ 19 UStG), GOÄ, Kfz cost estimates, LMIV allergen labels, US 1099-NEC and W-9, DE/EN email replies, agent handoff and approval gate, Minijob 2027, § 146a AO cash register notification, ePA practice checklist, IRS IRIS 1099 prep, plus 45 deterministic calculators and checkers (Minijob 2027 cost, Pendlerpauschale, Verzugszins, GoBD retention, Reverse charge, IBAN/BIC/USt-IdNr, EU AI Act Art. 50, CRA 24h/72h, EU pay gap, US backup withholding, 1099-K vs NEC, US 2027 wage floors, Excel and Word redline builders and more). Nothing stored. Every result links to the free human web version.";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
@@ -20,7 +34,7 @@ const CORS = {
 };
 const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { ...CORS, ...extra } });
 const text = (s, type = "text/plain; charset=utf-8") => new Response(s, { headers: { ...CORS, "Content-Type": type } });
-const listTools = () => TOOLS.map(({ run, ...t }) => t);
+const listTools = () => TOOLS.map(({ run, remote, slug, market, rank, ...t }) => t);
 
 // ---- Aggregate counts (free D1: per day, per tool / transport / client name; no inputs) ----
 const pending = { calls: {}, via: {}, clients: {}, methods: {} };
@@ -110,7 +124,7 @@ async function readBody(request) {
 }
 
 // ---- MCP JSON-RPC ----
-function handleRpc(m, request) {
+async function handleRpc(m, request, env) {
   const { id, method, params } = m || {};
   if (method) bump("methods", method);
   if (id === undefined && method && String(method).startsWith("notifications/")) return null;
@@ -126,7 +140,8 @@ function handleRpc(m, request) {
     if (t.name === "bot_gate_check" && gateLimited(request)) return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "Too many gate checks. Please slow down." }], isError: true } };
     bump("calls", t.name); bump("via", "mcp");
     try {
-      const r = t.run(clipArgs((params && params.arguments) || {}));
+      const r = await runTool(t, clipArgs((params && params.arguments) || {}), env);
+      if (r && r.ok === false && t.remote) return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(r, null, 2) }], structuredContent: r, isError: true } };
       return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(r, null, 2) }], structuredContent: r, isError: false } };
     } catch (e) {
       return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: String((e && e.message) || e) }], isError: true } };
@@ -185,8 +200,8 @@ export default {
         let res;
         if (Array.isArray(data)) {
           if (data.length > 20) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Batch too large" } }, 400);
-          res = data.map((m) => handleRpc(m, request)).filter(Boolean);
-        } else res = handleRpc(data, request);
+          res = (await Promise.all(data.map((m) => handleRpc(m, request, env)))).filter(Boolean);
+        } else res = await handleRpc(data, request, env);
         if (ctx && pendingN) ctx.waitUntil(flush(env));
         return res === null ? new Response(null, { status: 202, headers: CORS }) : json(res);
       }
@@ -198,7 +213,7 @@ export default {
         if (body.error) return body.resp;
         bump("calls", t.name); bump("via", "rest");
         if (ctx) ctx.waitUntil(flush(env));
-        try { return json(t.run(clipArgs(body.data))); }
+        try { return json(await runTool(t, clipArgs(body.data), env)); }
         catch (e) { return json({ error: "tool_failed", message: String((e && e.message) || "The tool could not complete that request.").slice(0, 200) }, 400); }
       }
       return json({ error: "not_found", endpoints: ["/health", "/tools", "/openapi.json", "/llms.txt", "/.well-known/mcp.json", "/stats", "POST /mcp", "POST /api/<tool_name>"] }, 404);

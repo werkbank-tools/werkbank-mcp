@@ -1,7 +1,7 @@
 {
   "name": "@ksystemnotifications/werkbank-mcp",
-  "version": "0.5.1",
-  "description": "21 free offline MCP tools (also hosted, no key) for AI agents: German E-Rechnung 2027, Bewirtungsbeleg 70/30, Eigenbeleg, § 19 UStG Kleinunternehmer, US 2026 1099-NEC single/batch & IRS penalties, DE/EN email replies, food cost & LMIV labels, Kfz-KVA, GOÄ checklist & factor calculator, plus Multi-Bot Handoff & Approval Gate.",
+  "version": "0.6.0",
+  "description": "66 free MCP tools for SI agents (21 offline, 45 hosted Twin-Door bots, no key): German E-Rechnung 2027, Minijob 2027, Pendlerpauschale, Verzugszins, GoBD retention, Reverse charge, IBAN/BIC/USt-IdNr, GOÄ, EU AI Act Art. 50, CRA, EU pay gap, US 1099-NEC/1099-K, W-9 backup withholding, US 2027 wage floors, Excel and Word redline builders.",
   "mcpName": "io.github.werkbank-tools/werkbank-mcp",
   "type": "module",
   "bin": {
@@ -10,6 +10,7 @@
   "files": [
     "bin",
     "tools.js",
+    "bots.js",
     "README.md",
     "LICENSE"
   ],
