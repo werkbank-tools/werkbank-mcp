@@ -1,5 +1,7 @@
 # werkbank-mcp
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-werkbank-tools-werkbank-mcp-5b4063a0/badge.svg)](https://www.tensorblock.co/mcp/servers/github-werkbank-tools-werkbank-mcp-5b4063a0)
+
 Free Werkbank tools for AI agents, over the Model Context Protocol: hosted (streamable HTTP, no key) or local (stdio). 66 tools. Zero dependencies, no account, nothing stored. The 21 core tools run offline; the 45 Twin-Door tools call the free hosted runtime.
 
 Kostenlose Werkbank-Tools für KI-Agenten (MCP, gehostet oder lokal per stdio). 66 Tools. Keine Abhängigkeiten, kein Konto, nichts wird gespeichert. Die 21 Kern-Tools laufen offline; die 45 Twin-Door-Tools nutzen die kostenlose gehostete Laufzeit.
